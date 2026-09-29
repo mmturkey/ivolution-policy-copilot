@@ -1,0 +1,84 @@
+# iVolution RAG Assignment
+
+Standalone document ingestion project for the first stage of a production-style RAG pipeline.
+
+The project processes local PDF files with Docling, supports scanned pages through local OCR, preserves table structure where possible, and emits structured chunks with filename, page, and section metadata.
+
+It deliberately does not implement retrieval, embeddings, generation, agents, or API routes yet.
+
+## Project Structure
+
+```text
+app/ingestion/          ingestion models and functions
+scripts/                local CLI helpers
+tests/                  synthetic tests only
+docs/                   design and usage notes
+data/                   local input area, ignored by git
+```
+
+## Setup
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+```
+
+Install a local OCR backend before processing scanned PDFs. The default script option uses `tesseract_cli`, which requires the Tesseract binary on your machine.
+The included RapidOCR path uses the Python packages in `requirements.txt`, including `onnxruntime`.
+
+## Run Tests
+
+```powershell
+python -m pytest
+```
+
+## Ingest Local PDFs
+
+```powershell
+python scripts/ingest_documents.py path\to\manual.pdf --output artifacts\ingestion\chunks.jsonl
+```
+
+For native PDFs that already contain selectable text:
+
+```powershell
+python scripts/ingest_documents.py path\to\native.pdf --disable-ocr --disable-table-structure
+```
+
+For scanned PDFs with local RapidOCR:
+
+```powershell
+python scripts/ingest_documents.py path\to\scan.pdf --ocr-backend rapidocr --disable-table-structure
+```
+
+Ordinary Docling OCR mode is the default. To force full-page OCR:
+
+```powershell
+python scripts/ingest_documents.py path\to\scan.pdf --ocr-backend rapidocr --full-page-ocr --disable-table-structure
+```
+
+For accurate table extraction, place Docling model artifacts under `models/` and run:
+
+```powershell
+python scripts/ingest_documents.py path\to\table.pdf --disable-ocr
+```
+
+The script accepts only local PDF paths. It does not upload document content to any service.
+
+For mixed PDFs containing both selectable text and scanned regions, verify output carefully. The ingestion module recovers Docling text items that HybridChunker omits, while preserving page provenance and avoiding duplicate chunk text.
+
+## Verify Output
+
+Inspect each JSONL record for:
+
+- `source_filename`
+- `source_path`
+- `page_numbers`
+- `section_path`
+- `content_type`
+- `metadata.chunk_index`
+- `metadata.tables`: structured table headers, rows, row records, and table dimensions when Docling table extraction is available
+
+See [docs/RAG_INGESTION.md](docs/RAG_INGESTION.md) for the architecture notes.

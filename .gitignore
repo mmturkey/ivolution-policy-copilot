@@ -1,0 +1,75 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments and local config
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+# Logs
+*.log
+logs/
+
+# Confidential source documents and local datasets
+data/**
+!data/
+!data/.gitkeep
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+*.csv
+
+# Generated extraction content
+artifacts/
+outputs/
+extracted/
+chunks/
+*.jsonl
+*chunks*.json
+*extracted*.json
+*extracted*.txt
+
+# Embeddings and vector indexes
+*.faiss
+*.index
+*.npy
+*.npz
+*.pkl
+*.pickle
+vector_store/
+indexes/
+embeddings/
+
+# Local evaluation artifacts that may contain source text
+evals/
+evaluation/
+reports/
+benchmarks/
+
+# Model and tool caches
+.cache/
+models/
+model_cache/
+hf_cache/
+.huggingface/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Model weights outside models/
+*.safetensors
+*.onnx
+*.gguf
+
+# Temporary files
+*.tmp
+*.bak
