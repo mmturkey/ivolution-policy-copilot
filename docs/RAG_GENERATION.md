@@ -63,8 +63,9 @@ This milestone uses a local deterministic check:
 - answer must be non-empty
 - all numbers in the answer must appear in cited evidence
 - material answer tokens must overlap enough with cited evidence
+- substantially overlapping statements must have compatible positive or negative polarity
 
-This is intentionally simple and inspectable. It can catch obvious unsupported numeric claims, but it is not a complete natural-language entailment system.
+The polarity check is a lightweight deterministic negation guard for common forms such as `not`, `no`, `never`, `cannot`, and contractions. It compares only substantially overlapping statements, so unrelated negated text does not automatically reject an answer. This remains intentionally simple and inspectable: it can catch obvious unsupported numeric and polarity claims, but it is not a complete natural-language entailment system.
 
 ## Refusal Strategy
 
@@ -115,7 +116,7 @@ python scripts/test_local_generation.py
 
 ## Known Limitations
 
-- The grounding check is lexical and numeric, not full semantic entailment.
+- The grounding check is lexical, numeric, and polarity-aware, not full semantic entailment.
 - Refusal thresholds are not tuned for production.
 - Conflict detection handles simple synthetic policy patterns.
 - Ollama model output quality can vary.

@@ -45,6 +45,15 @@ STOPWORDS = {
     "with",
 }
 
+NEGATION_PATTERN = re.compile(r"\b(?:not|no|never|cannot)\b")
+CONTRACTION_PATTERNS = (
+    (re.compile(r"\bdon['\u2019]t\b"), "do not"),
+    (re.compile(r"\bdoesn['\u2019]t\b"), "does not"),
+    (re.compile(r"\bcan['\u2019]t\b"), "cannot"),
+    (re.compile(r"\bisn['\u2019]t\b"), "is not"),
+    (re.compile(r"\baren['\u2019]t\b"), "are not"),
+)
+
 
 def parse_model_generation(raw_output: str) -> ModelGeneration:
     try:
@@ -107,6 +116,9 @@ def answer_is_supported(
     if not answer_numbers <= evidence_numbers:
         return False
 
+    if not _has_compatible_polarity(answer, cited_evidence, min_token_overlap):
+        return False
+
     supported = sum(1 for token in answer_tokens if token in evidence_tokens)
     return supported / len(answer_tokens) >= min_token_overlap
 
@@ -117,3 +129,53 @@ def _material_tokens(text: str) -> list[str]:
         for token in tokenize(text)
         if token not in STOPWORDS and len(token) > 1
     ]
+
+
+def _has_compatible_polarity(
+    answer: str,
+    evidence: str,
+    min_token_overlap: float,
+) -> bool:
+    """Apply a lightweight negation guard; this is not semantic entailment."""
+    answer_statements = _statement_polarities(answer)
+    evidence_statements = _statement_polarities(evidence)
+
+    for answer_tokens, answer_is_negated in answer_statements:
+        candidates = [
+            evidence_is_negated
+            for evidence_tokens, evidence_is_negated in evidence_statements
+            if _token_overlap(answer_tokens, evidence_tokens) >= min_token_overlap
+        ]
+        if candidates and answer_is_negated not in candidates:
+            return False
+
+    return True
+
+
+def _statement_polarities(text: str) -> list[tuple[set[str], bool]]:
+    normalized = _normalize_negation(text)
+    statements: list[tuple[set[str], bool]] = []
+
+    for statement in re.split(r"[.!?;\n]+", normalized):
+        tokens = {
+            token
+            for token in _material_tokens(statement)
+            if token not in {"not", "no", "never", "cannot"}
+        }
+        if tokens:
+            statements.append((tokens, bool(NEGATION_PATTERN.search(statement))))
+
+    return statements
+
+
+def _normalize_negation(text: str) -> str:
+    normalized = text.lower()
+    for pattern, replacement in CONTRACTION_PATTERNS:
+        normalized = pattern.sub(replacement, normalized)
+    return re.sub(r"\bnot\s+only\b", "only", normalized)
+
+
+def _token_overlap(answer_tokens: set[str], evidence_tokens: set[str]) -> float:
+    if not answer_tokens:
+        return 0.0
+    return len(answer_tokens & evidence_tokens) / len(answer_tokens)

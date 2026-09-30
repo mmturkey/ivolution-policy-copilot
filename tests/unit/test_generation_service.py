@@ -1,6 +1,13 @@
 import json
 
-from app.generation.grounding import GenerationValidationError, build_citations
+import pytest
+
+from app.generation.grounding import (
+    GenerationValidationError,
+    answer_is_supported,
+    build_citations,
+)
+from app.ingestion.documents import DocumentChunk
 from app.generation.models import ModelGeneration
 from app.generation.service import GroundedGenerationService
 from app.generation.synthetic import build_generation_corpus
@@ -171,8 +178,80 @@ def test_generator_failure_is_handled_explicitly():
     assert answer.reason == "local_timeout"
 
 
+@pytest.mark.parametrize(
+    ("evidence_text", "claim", "expected"),
+    [
+        (
+            "Employees receive 24 days of annual leave.",
+            "Employees receive 24 days of annual leave.",
+            True,
+        ),
+        (
+            "Employees receive 24 days of annual leave.",
+            "Employees do not receive 24 days of annual leave.",
+            False,
+        ),
+        (
+            "Employees do not receive reimbursement for personal travel.",
+            "Personal travel is not reimbursed.",
+            True,
+        ),
+        (
+            "Employees do not receive reimbursement for personal travel.",
+            "Employees receive reimbursement for personal travel.",
+            False,
+        ),
+    ],
+    ids=[
+        "matching-positive-polarity",
+        "positive-evidence-negated-claim",
+        "matching-negative-polarity",
+        "negative-evidence-positive-claim",
+    ],
+)
+def test_answer_support_requires_matching_polarity(evidence_text, claim, expected):
+    evidence = _synthetic_result(evidence_text)
+
+    assert answer_is_supported(claim, [evidence.chunk_id], [evidence]) is expected
+
+
+@pytest.mark.parametrize(
+    ("evidence_text", "negated_claim"),
+    [
+        ("Employees receive reimbursement.", "Employees do not receive reimbursement."),
+        ("Employees receive reimbursement.", "Employees don't receive reimbursement."),
+        ("An employee does receive reimbursement.", "An employee does not receive reimbursement."),
+        ("An employee does receive reimbursement.", "An employee doesn't receive reimbursement."),
+        ("Employees receive reimbursement.", "No employees receive reimbursement."),
+        ("Employees receive reimbursement.", "Employees never receive reimbursement."),
+        ("Employees receive reimbursement.", "Employees cannot receive reimbursement."),
+        ("Employees receive reimbursement.", "Employees can't receive reimbursement."),
+        ("Personal travel is reimbursed.", "Personal travel is not reimbursed."),
+        ("Personal travel is reimbursed.", "Personal travel isn't reimbursed."),
+        ("Travel expenses are reimbursed.", "Travel expenses are not reimbursed."),
+        ("Travel expenses are reimbursed.", "Travel expenses aren't reimbursed."),
+    ],
+)
+def test_common_negation_forms_contradict_positive_evidence(evidence_text, negated_claim):
+    evidence = _synthetic_result(evidence_text)
+
+    assert not answer_is_supported(negated_claim, [evidence.chunk_id], [evidence])
+
+
 def _result(chunk_id: str) -> RetrievalResult:
     return RetrievalResult(rank=1, chunk_id=chunk_id, score=1.0, chunk=CHUNKS[chunk_id])
+
+
+def _synthetic_result(text: str) -> RetrievalResult:
+    chunk = DocumentChunk(
+        chunk_id="synthetic-grounding-0001",
+        text=text,
+        source_filename="synthetic_grounding.pdf",
+        source_path="data/synthetic/synthetic_grounding.pdf",
+        page_numbers=[1],
+        section_path=["Synthetic Grounding"],
+    )
+    return RetrievalResult(rank=1, chunk_id=chunk.chunk_id, score=1.0, chunk=chunk)
 
 
 def _raw(**kwargs) -> str:
