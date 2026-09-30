@@ -12,6 +12,7 @@ It deliberately does not implement agents, API routes, streaming, Docker Compose
 app/ingestion/          ingestion models and functions
 app/retrieval/          BM25, dense retrieval, RRF, local reranking, synthetic evaluation
 app/generation/         local generation, citations, grounding, refusal, conflict handling
+app/evaluation/         offline local Ragas sample conversion and semantic evaluation
 scripts/                local CLI helpers
 tests/                  synthetic tests only
 docs/                   design and usage notes
@@ -106,3 +107,13 @@ python scripts/test_local_generation.py
 ```
 
 See [docs/RAG_GENERATION.md](docs/RAG_GENERATION.md).
+
+## Run Local Ragas Evaluation
+
+With Ollama running locally and `llama3:8b-instruct-q4_K_M` already available:
+
+```powershell
+python scripts/evaluate_ragas.py
+```
+
+This optional, synthetic-only evaluation adds Faithfulness, Context Precision, and Context Recall without replacing Hit@K or deterministic generation checks. It rejects non-local evaluator endpoints and disables Ragas and LangChain tracing. See [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md).

@@ -50,6 +50,8 @@ embeddings/
 # Local evaluation artifacts that may contain source text
 evals/
 evaluation/
+!app/evaluation/
+!app/evaluation/**
 reports/
 benchmarks/
 
