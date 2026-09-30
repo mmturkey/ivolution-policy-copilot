@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import json
+import os
+import socket
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+
+
+class GenerationError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class OllamaConfig:
+    base_url: str = "http://localhost:11434"
+    model: str = "llama3:8b-instruct-q4_K_M"
+    timeout_seconds: float = 60.0
+
+    @classmethod
+    def from_env(cls) -> "OllamaConfig":
+        return cls(
+            base_url=os.getenv("OLLAMA_BASE_URL", cls.base_url).rstrip("/"),
+            model=os.getenv("OLLAMA_MODEL", cls.model),
+            timeout_seconds=float(os.getenv("OLLAMA_TIMEOUT_SECONDS", cls.timeout_seconds)),
+        )
+
+
+class OllamaGenerator:
+    def __init__(self, config: OllamaConfig | None = None) -> None:
+        self.config = config or OllamaConfig.from_env()
+
+    def generate(self, prompt: str) -> str:
+        payload = {
+            "model": self.config.model,
+            "prompt": prompt,
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0},
+        }
+        request = urllib.request.Request(
+            f"{self.config.base_url}/api/generate",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.config.timeout_seconds) as response:
+                body = json.loads(response.read().decode("utf-8"))
+        except socket.timeout as exc:
+            raise GenerationError("ollama_timeout") from exc
+        except urllib.error.URLError as exc:
+            raise GenerationError("ollama_unavailable") from exc
+        except json.JSONDecodeError as exc:
+            raise GenerationError("ollama_invalid_response_json") from exc
+
+        generated = body.get("response")
+        if not isinstance(generated, str) or not generated.strip():
+            raise GenerationError("ollama_empty_response")
+        return generated

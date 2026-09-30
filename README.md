@@ -1,16 +1,17 @@
 # iVolution RAG Assignment
 
-Standalone ingestion and retrieval project for the first stages of a production-style RAG pipeline.
+Standalone ingestion, retrieval, and grounded local generation project for the first stages of a production-style RAG pipeline.
 
 The project processes local PDF files with Docling, supports scanned pages through local OCR, preserves table structure where possible, and emits structured chunks with filename, page, and section metadata.
 
-It deliberately does not implement generation, agents, API routes, or a frontend yet.
+It deliberately does not implement agents, API routes, streaming, Docker Compose, CI/CD, or a frontend yet.
 
 ## Project Structure
 
 ```text
 app/ingestion/          ingestion models and functions
 app/retrieval/          BM25, dense retrieval, RRF, local reranking, synthetic evaluation
+app/generation/         local generation, citations, grounding, refusal, conflict handling
 scripts/                local CLI helpers
 tests/                  synthetic tests only
 docs/                   design and usage notes
@@ -91,3 +92,17 @@ python scripts/evaluate_retrieval.py
 ```
 
 This evaluates BM25, local dense retrieval, RRF, and local cross-encoder reranking on fictional synthetic chunks only. See [docs/RAG_RETRIEVAL.md](docs/RAG_RETRIEVAL.md).
+
+## Evaluate Grounded Generation On Synthetic Evidence
+
+```powershell
+python scripts/evaluate_generation.py
+```
+
+For optional local Ollama integration:
+
+```powershell
+python scripts/test_local_generation.py
+```
+
+See [docs/RAG_GENERATION.md](docs/RAG_GENERATION.md).
