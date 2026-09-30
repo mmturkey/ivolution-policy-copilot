@@ -48,12 +48,26 @@ def build_synthetic_corpus() -> list[DocumentChunk]:
             page=6,
             section=["Technical Specifications", "Motor XJ-12"],
         ),
+        _chunk(
+            "tech-motor-xj12-install-0001",
+            "Synthetic Installation Notes",
+            "During installation, Motor XJ-12 must be mounted with four M6 bolts and aligned within 0.5 mm before wiring.",
+            page=7,
+            section=["Technical Specifications", "Motor XJ-12", "Installation"],
+        ),
+        _chunk(
+            "safety-chemical-spill-0001",
+            "Synthetic Safety Manual",
+            "For chemical spill response, isolate the area, wear nitrile gloves, and report the spill to the shift supervisor within 15 minutes.",
+            page=8,
+            section=["Safety", "Chemical Spill Response"],
+        ),
         DocumentChunk(
             chunk_id="equipment-table-0001",
             text="Equipment Inspection Table\nTag = PUMP-77, Component = Transfer Pump, Inspection Interval = Monthly, Torque = 12 Nm\nTag = VX-9, Component = Isolation Valve, Inspection Interval = Quarterly, Torque = 18 Nm",
             source_filename="synthetic_equipment_table.pdf",
             source_path="synthetic://synthetic_equipment_table.pdf",
-            page_numbers=[7],
+            page_numbers=[9],
             section_path=["Technical Specifications", "Equipment Inspection Table"],
             content_type="table",
             metadata={
@@ -117,6 +131,30 @@ def build_synthetic_questions() -> list[EvaluationQuestion]:
             expected_chunk_ids=[],
             answerable=False,
             category="unavailable",
+        ),
+        EvaluationQuestion(
+            question_id="q_exact_motor_voltage",
+            question="What voltage does Motor XJ-12 use?",
+            expected_chunk_ids=["tech-motor-xj12-0001"],
+            category="exact_keyword",
+        ),
+        EvaluationQuestion(
+            question_id="q_semantic_spill_response",
+            question="What should a worker do after a liquid chemical accident?",
+            expected_chunk_ids=["safety-chemical-spill-0001"],
+            category="semantic_paraphrase",
+        ),
+        EvaluationQuestion(
+            question_id="q_table_torque_pump77",
+            question="What torque is listed for tag PUMP-77?",
+            expected_chunk_ids=["equipment-table-0001"],
+            category="table_based",
+        ),
+        EvaluationQuestion(
+            question_id="q_policy_version_2025_travel",
+            question="What meal reimbursement limit applies to travel claims in 2025?",
+            expected_chunk_ids=["travel-2025-0001"],
+            category="policy_version",
         ),
     ]
 

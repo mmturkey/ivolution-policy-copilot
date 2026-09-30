@@ -18,8 +18,8 @@ def test_evaluation_is_repeatable_and_separates_unanswerable_questions():
     second = evaluate_retriever("bm25", retriever, questions)
 
     assert first == second
-    assert first["num_questions"] == 5
-    assert first["num_answerable"] == 4
+    assert first["num_questions"] == 9
+    assert first["num_answerable"] == 8
     unavailable = next(result for result in first["questions"] if result["question_id"] == "q_unavailable_dental")
     assert unavailable["answerable"] is False
     assert unavailable["hits"] == {}

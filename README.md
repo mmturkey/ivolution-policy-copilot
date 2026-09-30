@@ -4,13 +4,13 @@ Standalone ingestion and retrieval project for the first stages of a production-
 
 The project processes local PDF files with Docling, supports scanned pages through local OCR, preserves table structure where possible, and emits structured chunks with filename, page, and section metadata.
 
-It deliberately does not implement hybrid retrieval, reranking, generation, agents, API routes, or a frontend yet.
+It deliberately does not implement generation, agents, API routes, or a frontend yet.
 
 ## Project Structure
 
 ```text
 app/ingestion/          ingestion models and functions
-app/retrieval/          BM25, local dense retrieval, synthetic evaluation helpers
+app/retrieval/          BM25, dense retrieval, RRF, local reranking, synthetic evaluation
 scripts/                local CLI helpers
 tests/                  synthetic tests only
 docs/                   design and usage notes
@@ -90,4 +90,4 @@ See [docs/RAG_INGESTION.md](docs/RAG_INGESTION.md) for the architecture notes.
 python scripts/evaluate_retrieval.py
 ```
 
-This evaluates BM25 and local dense retrieval on fictional synthetic chunks only. See [docs/RAG_RETRIEVAL.md](docs/RAG_RETRIEVAL.md).
+This evaluates BM25, local dense retrieval, RRF, and local cross-encoder reranking on fictional synthetic chunks only. See [docs/RAG_RETRIEVAL.md](docs/RAG_RETRIEVAL.md).
