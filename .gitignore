@@ -52,6 +52,8 @@ evals/
 evaluation/
 !app/evaluation/
 !app/evaluation/**
+app/evaluation/__pycache__/
+app/evaluation/**/*.py[cod]
 reports/
 benchmarks/
 
