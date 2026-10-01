@@ -1,10 +1,10 @@
 # iVolution RAG Assignment
 
-Standalone ingestion, retrieval, and grounded local generation project for the first stages of a production-style RAG pipeline.
+Standalone ingestion, retrieval, grounded local generation, evaluation, and FastAPI project for a production-style RAG pipeline.
 
 The project processes local PDF files with Docling, supports scanned pages through local OCR, preserves table structure where possible, and emits structured chunks with filename, page, and section metadata.
 
-It deliberately does not implement agents, API routes, streaming, Docker Compose, CI/CD, or a frontend yet.
+It deliberately does not implement agents, a frontend, cloud deployment, or Kubernetes.
 
 ## Project Structure
 
@@ -19,6 +19,7 @@ scripts/                local CLI helpers
 tests/                  synthetic tests only
 docs/                   design and usage notes
 data/                   local input area, ignored by git
+local_documents/        read-only Docker source mount; documents ignored by git
 ```
 
 ## Setup
@@ -130,3 +131,20 @@ uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
 
 The API provides `GET /health`, authenticated `POST /ingest`, and authenticated `POST /query` with post-validation SSE. See [docs/RAG_API.md](docs/RAG_API.md).
+
+## Docker Quickstart
+
+Docker Compose runs the API and a private local Ollama service without requiring host Python packages:
+
+```powershell
+Copy-Item .env.example .env
+# Replace RAG_API_KEY in .env with a locally generated random key.
+docker compose up -d ollama
+docker compose exec ollama ollama pull llama3:8b-instruct-q4_K_M
+docker compose up -d rag-api
+docker compose ps
+```
+
+Place PDFs in `local_documents/` and send their relative filenames to `/ingest`. The mount is read-only, documents are not copied into either image, and API retrieval state must be rebuilt after an API-container restart.
+
+See [docs/DOCKER_DEPLOYMENT.md](docs/DOCKER_DEPLOYMENT.md) for key generation, health states, API examples, CPU/GPU notes, clean rebuilds, and the synthetic stack test.

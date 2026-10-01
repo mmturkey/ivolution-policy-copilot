@@ -132,9 +132,29 @@ def test_missing_server_api_key_configuration_fails_closed(tmp_path):
     assert response.json() == {"detail": "API authentication is not configured."}
 
 
+def test_placeholder_server_api_key_configuration_fails_closed(tmp_path):
+    settings = _settings(tmp_path, api_key="replace-with-generated-key")
+    client = TestClient(create_app(settings=settings, rag_service=FakeService()))
+
+    response = client.post(
+        "/query",
+        json={"question": "Synthetic question?"},
+        headers={"X-API-Key": "replace-with-generated-key"},
+    )
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "API authentication is not configured."}
+
+
 def test_non_loopback_ollama_configuration_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="loopback"):
         _settings(tmp_path, ollama_base_url="https://api.example.com")
+
+
+def test_compose_ollama_service_url_is_allowed(tmp_path):
+    settings = _settings(tmp_path, ollama_base_url="http://ollama:11434")
+
+    assert settings.ollama_base_url == "http://ollama:11434"
 
 
 def test_health_is_public_and_reports_healthy_state(tmp_path):
@@ -167,6 +187,22 @@ def test_health_sanitizes_ollama_unavailability(tmp_path):
     assert response.status_code == 200
     assert response.json()["status"] == "degraded"
     assert set(response.json()) == {"status", "api", "ollama", "model", "retrieval_ready"}
+
+
+def test_health_distinguishes_missing_model_from_unavailable_ollama(tmp_path):
+    settings = _settings(tmp_path)
+    service = RagService(settings, health_checker=StaticHealthChecker(ollama=True, model=False))
+
+    response = _client(tmp_path, service).get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "degraded",
+        "api": "ok",
+        "ollama": "ok",
+        "model": "missing",
+        "retrieval_ready": False,
+    }
 
 
 def test_valid_local_pdf_is_ingested_without_exposing_content_or_paths(tmp_path):

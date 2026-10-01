@@ -76,12 +76,16 @@ def _env_float(name: str, default: float) -> float:
 
 def _validate_loopback_url(value: str) -> None:
     parsed = urlparse(value)
-    if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+    allowed_hosts = {
         "localhost",
         "127.0.0.1",
         "::1",
-    }:
-        raise ValueError("OLLAMA_BASE_URL must point to a loopback address.")
+        "ollama",
+    }
+    if parsed.scheme not in {"http", "https"} or parsed.hostname not in allowed_hosts:
+        raise ValueError(
+            "OLLAMA_BASE_URL must point to a loopback address or the local Compose ollama service."
+        )
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("OLLAMA_BASE_URL must not contain credentials, a query, or a fragment.")
 

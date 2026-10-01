@@ -45,5 +45,5 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     api: Literal["ok"]
     ollama: Literal["ok", "unavailable"]
-    model: Literal["available", "unavailable"]
+    model: Literal["available", "missing", "unavailable"]
     retrieval_ready: bool

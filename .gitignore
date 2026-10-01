@@ -20,6 +20,9 @@ logs/
 data/**
 !data/
 !data/.gitkeep
+local_documents/**
+!local_documents/
+!local_documents/.gitkeep
 *.pdf
 *.docx
 *.pptx

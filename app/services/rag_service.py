@@ -205,7 +205,7 @@ class RagService:
             "status": "ok" if ollama_ok and model_available else "degraded",
             "api": "ok",
             "ollama": "ok" if ollama_ok else "unavailable",
-            "model": "available" if model_available else "unavailable",
+            "model": "available" if model_available else "missing" if ollama_ok else "unavailable",
             "retrieval_ready": retrieval_ready,
         }
 
