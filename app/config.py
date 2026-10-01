@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
+from urllib.parse import urlparse
+
+
+@dataclass(frozen=True)
+class Settings:
+    api_key: str
+    ollama_base_url: str
+    ollama_model: str
+    source_dir: Path
+    index_dir: Path
+    model_artifacts_dir: Path
+    retrieval_top_k: int = 20
+    rerank_top_k: int = 5
+    max_question_chars: int = 2000
+    ollama_timeout_seconds: float = 60.0
+    health_timeout_seconds: float = 2.0
+    ocr_backend: str = "tesseract_cli"
+
+    def __post_init__(self) -> None:
+        _validate_loopback_url(self.ollama_base_url)
+        _validate_local_directory(self.source_dir, "RAG_SOURCE_DIR")
+        _validate_local_directory(self.index_dir, "RAG_INDEX_DIR")
+        _validate_local_directory(self.model_artifacts_dir, "RAG_MODEL_DIR")
+        if self.retrieval_top_k <= 0 or self.rerank_top_k <= 0:
+            raise ValueError("Retrieval depths must be positive.")
+        if self.retrieval_top_k < self.rerank_top_k:
+            raise ValueError("RAG_RETRIEVAL_TOP_K must be at least RAG_RERANK_TOP_K.")
+        if self.max_question_chars <= 0:
+            raise ValueError("RAG_MAX_QUESTION_CHARS must be positive.")
+        if self.ollama_timeout_seconds <= 0 or self.health_timeout_seconds <= 0:
+            raise ValueError("Ollama timeouts must be positive.")
+        if self.ocr_backend not in {"tesseract_cli", "easyocr", "rapidocr"}:
+            raise ValueError("RAG_OCR_BACKEND is not supported.")
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        project_root = Path(__file__).resolve().parents[1]
+        return cls(
+            api_key=os.getenv("RAG_API_KEY", ""),
+            ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/"),
+            ollama_model=os.getenv("OLLAMA_MODEL", "llama3:8b-instruct-q4_K_M"),
+            source_dir=_env_path("RAG_SOURCE_DIR", project_root / "data" / "source"),
+            index_dir=_env_path("RAG_INDEX_DIR", project_root / "artifacts" / "indexes"),
+            model_artifacts_dir=_env_path("RAG_MODEL_DIR", project_root / "models"),
+            retrieval_top_k=_env_int("RAG_RETRIEVAL_TOP_K", 20),
+            rerank_top_k=_env_int("RAG_RERANK_TOP_K", 5),
+            max_question_chars=_env_int("RAG_MAX_QUESTION_CHARS", 2000),
+            ollama_timeout_seconds=_env_float("OLLAMA_TIMEOUT_SECONDS", 60.0),
+            health_timeout_seconds=_env_float("RAG_HEALTH_TIMEOUT_SECONDS", 2.0),
+            ocr_backend=os.getenv("RAG_OCR_BACKEND", "tesseract_cli"),
+        )
+
+
+def _env_path(name: str, default: Path) -> Path:
+    return Path(os.getenv(name, str(default))).expanduser().resolve()
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer.") from exc
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, str(default)))
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a number.") from exc
+
+
+def _validate_loopback_url(value: str) -> None:
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    }:
+        raise ValueError("OLLAMA_BASE_URL must point to a loopback address.")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("OLLAMA_BASE_URL must not contain credentials, a query, or a fragment.")
+
+
+def _validate_local_directory(path: Path, name: str) -> None:
+    value = str(path)
+    if "://" in value or value.startswith("\\\\") or PureWindowsPath(value).drive.startswith("\\"):
+        raise ValueError(f"{name} must be a local filesystem directory.")

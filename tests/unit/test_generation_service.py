@@ -140,6 +140,45 @@ def test_unresolved_contradiction_returns_conflict_and_cites_both():
     }
 
 
+def test_unrelated_policy_conflict_does_not_override_table_answer():
+    service = GroundedGenerationService(
+        StaticGenerator(
+            _raw(
+                status="answered",
+                answer="VX-9 has a torque of 18 Nm.",
+                citation_chunk_ids=["equipment-table-0001"],
+                reason="supported",
+            )
+        )
+    )
+
+    answer = service.answer(
+        "What torque is listed for VX-9?",
+        [
+            _result("equipment-table-0001"),
+            _result("spend-policy-a-0001"),
+            _result("spend-policy-b-0001"),
+        ],
+    )
+
+    assert answer.status == "answered"
+    assert [citation.chunk_id for citation in answer.citations] == ["equipment-table-0001"]
+
+
+def test_unrelated_policy_conflict_does_not_override_refusal():
+    service = GroundedGenerationService(
+        StaticGenerator(_raw(status="refused", answer=None, citation_chunk_ids=[], reason="insufficient_evidence"))
+    )
+
+    answer = service.answer(
+        "What is the dental insurance copay?",
+        [_result("spend-policy-a-0001"), _result("spend-policy-b-0001")],
+    )
+
+    assert answer.status == "refused"
+    assert answer.reason == "insufficient_evidence"
+
+
 def test_table_derived_answer_is_supported():
     service = GroundedGenerationService(
         StaticGenerator(

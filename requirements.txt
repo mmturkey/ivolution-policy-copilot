@@ -1,6 +1,8 @@
 docling==2.130.0
 faiss-cpu==1.15.1
+fastapi==0.141.1
 onnxruntime==1.23.2
 pydantic==2.11.7
 rank-bm25==0.2.2
 sentence-transformers==5.1.1
+uvicorn==0.54.0

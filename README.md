@@ -13,6 +13,8 @@ app/ingestion/          ingestion models and functions
 app/retrieval/          BM25, dense retrieval, RRF, local reranking, synthetic evaluation
 app/generation/         local generation, citations, grounding, refusal, conflict handling
 app/evaluation/         offline local Ragas sample conversion and semantic evaluation
+app/api/                FastAPI routes, auth, schemas, and validated SSE output
+app/services/           RAG orchestration and atomic in-memory index lifecycle
 scripts/                local CLI helpers
 tests/                  synthetic tests only
 docs/                   design and usage notes
@@ -117,3 +119,14 @@ python scripts/evaluate_ragas.py
 ```
 
 This optional, synthetic-only evaluation adds Faithfulness, Context Precision, and Context Recall without replacing Hit@K or deterministic generation checks. It rejects non-local evaluator endpoints and disables Ragas and LangChain tracing. See [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md).
+
+## Run The Local API
+
+Set a locally issued key and start the development server on loopback:
+
+```powershell
+$env:RAG_API_KEY = "your-local-secret"
+uvicorn app.api.main:app --host 127.0.0.1 --port 8000
+```
+
+The API provides `GET /health`, authenticated `POST /ingest`, and authenticated `POST /query` with post-validation SSE. See [docs/RAG_API.md](docs/RAG_API.md).
