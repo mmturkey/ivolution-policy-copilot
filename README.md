@@ -148,3 +148,15 @@ docker compose ps
 Place PDFs in `local_documents/` and send their relative filenames to `/ingest`. The mount is read-only, documents are not copied into either image, and API retrieval state must be rebuilt after an API-container restart.
 
 See [docs/DOCKER_DEPLOYMENT.md](docs/DOCKER_DEPLOYMENT.md) for key generation, health states, API examples, CPU/GPU notes, clean rebuilds, and the synthetic stack test.
+
+## Final Benchmark Evaluation
+
+Run the committed synthetic benchmark in retrieval-only mode:
+
+```powershell
+python scripts/evaluate_benchmark.py --synthetic --mode retrieval
+```
+
+For the private final benchmark, keep the JSONL file under `evaluation/private/` and detailed output under `evaluation/results/`; both are Git ignored. Use `--sanitized-report docs/EVALUATION_RESULTS.md` only when an aggregate-only Markdown report is intentionally required.
+
+See [docs/FINAL_EVALUATION_GUIDE.md](docs/FINAL_EVALUATION_GUIDE.md) for the schema, manual gold-evidence process, 30-40 question composition, retrieval/full-pipeline modes, metric definitions, and optional local Ragas subset.

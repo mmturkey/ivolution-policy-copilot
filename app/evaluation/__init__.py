@@ -1,3 +1,15 @@
+from app.evaluation.benchmark import (
+    FAILURE_TYPES,
+    BenchmarkCase,
+    PipelineEvaluation,
+    benchmark_composition,
+    classify_pipeline_failure,
+    classify_retrieval_failure,
+    evaluate_pipeline,
+    evaluate_retrieval,
+    load_benchmark_jsonl,
+    warm_up_pipeline,
+)
 from app.evaluation.ragas_eval import (
     METRIC_NAMES,
     LocalRagasConfig,
@@ -8,14 +20,32 @@ from app.evaluation.ragas_eval import (
     parse_metric_score,
     to_ragas_sample,
 )
+from app.evaluation.reporting import (
+    render_sanitized_markdown,
+    write_private_results,
+    write_sanitized_markdown,
+)
 
 __all__ = [
+    "FAILURE_TYPES",
+    "BenchmarkCase",
     "METRIC_NAMES",
     "LocalRagasConfig",
     "LocalRagasEvaluator",
+    "PipelineEvaluation",
     "RagasEvaluationRecord",
     "RagasSample",
+    "benchmark_composition",
+    "classify_pipeline_failure",
+    "classify_retrieval_failure",
+    "evaluate_pipeline",
+    "evaluate_retrieval",
     "evaluate_records",
+    "load_benchmark_jsonl",
     "parse_metric_score",
+    "render_sanitized_markdown",
     "to_ragas_sample",
+    "warm_up_pipeline",
+    "write_private_results",
+    "write_sanitized_markdown",
 ]

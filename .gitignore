@@ -52,7 +52,14 @@ embeddings/
 
 # Local evaluation artifacts that may contain source text
 evals/
-evaluation/
+evaluation/**
+!evaluation/
+!evaluation/examples/
+!evaluation/examples/synthetic_benchmark.jsonl
+!evaluation/private/
+!evaluation/private/.gitkeep
+!evaluation/results/
+!evaluation/results/.gitkeep
 !app/evaluation/
 !app/evaluation/**
 app/evaluation/__pycache__/
