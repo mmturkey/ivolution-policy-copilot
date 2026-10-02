@@ -5,6 +5,7 @@ import asyncio
 import json
 import sys
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from app.evaluation import (
     evaluate_records,
     evaluate_retrieval,
     load_benchmark_jsonl,
+    load_document_chunks_jsonl,
     warm_up_pipeline,
     write_private_results,
     write_sanitized_markdown,
@@ -42,7 +44,7 @@ from app.retrieval import (
 CONFIGURATIONS = ("bm25", "dense", "rrf", "rrf_rerank")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluate local RAG retrieval and generation without printing benchmark content."
     )
@@ -54,6 +56,11 @@ def parse_args() -> argparse.Namespace:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--synthetic", action="store_true", help="Use the committed synthetic chunk corpus.")
     source.add_argument("--source-dir", type=Path, help="Locally ingest every PDF under this directory.")
+    source.add_argument(
+        "--chunks-file",
+        type=Path,
+        help="Load pre-ingested DocumentChunk JSONL without running Docling or OCR.",
+    )
     parser.add_argument(
         "--mode",
         choices=("retrieval", "full", "both"),
@@ -97,7 +104,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="Explicitly write aggregate-only Markdown, for example docs/EVALUATION_RESULTS.md.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def main() -> None:
@@ -204,6 +211,8 @@ def run(args: argparse.Namespace) -> dict:
 
 
 def _load_chunks(args: argparse.Namespace):
+    if args.chunks_file:
+        return load_document_chunks_jsonl(args.chunks_file)
     if not args.source_dir:
         return build_generation_corpus()
 

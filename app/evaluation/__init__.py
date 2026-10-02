@@ -8,6 +8,7 @@ from app.evaluation.benchmark import (
     evaluate_pipeline,
     evaluate_retrieval,
     load_benchmark_jsonl,
+    load_document_chunks_jsonl,
     warm_up_pipeline,
 )
 from app.evaluation.ragas_eval import (
@@ -42,6 +43,7 @@ __all__ = [
     "evaluate_retrieval",
     "evaluate_records",
     "load_benchmark_jsonl",
+    "load_document_chunks_jsonl",
     "parse_metric_score",
     "render_sanitized_markdown",
     "to_ragas_sample",

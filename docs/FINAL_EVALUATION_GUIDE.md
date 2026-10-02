@@ -86,12 +86,26 @@ Do not use the retriever being evaluated to choose gold chunk IDs. That creates 
 
 This mode does not require Ollama:
 
+For repeat evaluations, reuse the locally ingested chunk JSONL. This bypasses
+Docling and OCR entirely:
+
+```powershell
+python scripts/evaluate_benchmark.py `
+  --benchmark evaluation/private/benchmark.jsonl `
+  --chunks-file evaluation/private/real_chunks.jsonl `
+  --mode retrieval
+```
+
+For first-time ingestion, supply the PDF directory instead:
+
 ```powershell
 python scripts/evaluate_benchmark.py `
   --benchmark evaluation/private/benchmark.jsonl `
   --source-dir local_documents `
   --mode retrieval
 ```
+
+`--chunks-file` and `--source-dir` are mutually exclusive.
 
 It compares BM25, dense retrieval, RRF, and RRF plus cross-encoder reranking. Limit configurations by repeating `--retrieval-config`, for example:
 

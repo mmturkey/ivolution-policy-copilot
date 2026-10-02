@@ -12,12 +12,14 @@ from app.evaluation import (
     evaluate_pipeline,
     evaluate_retrieval,
     load_benchmark_jsonl,
+    load_document_chunks_jsonl,
     render_sanitized_markdown,
     write_private_results,
 )
 from app.generation.models import Citation, GroundedAnswer
 from app.ingestion import DocumentChunk
 from app.retrieval.models import RetrievalResult
+from scripts import evaluate_benchmark as benchmark_cli
 
 
 class StaticRetriever:
@@ -91,6 +93,101 @@ def test_duplicate_benchmark_ids_are_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="Duplicate benchmark ID"):
         load_benchmark_jsonl(path)
+
+
+def test_load_document_chunks_jsonl_returns_validated_chunks(tmp_path):
+    chunks = [
+        _chunk("chunk-a", "Synthetic annual leave policy."),
+        _chunk("chunk-b", "Synthetic travel policy."),
+    ]
+    path = tmp_path / "chunks.jsonl"
+    path.write_text(
+        "\n".join(chunk.model_dump_json() for chunk in chunks) + "\n",
+        encoding="utf-8",
+    )
+
+    loaded = load_document_chunks_jsonl(path)
+
+    assert loaded == chunks
+    assert all(isinstance(chunk, DocumentChunk) for chunk in loaded)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "SYNTHETIC-SECRET-NOT-JSON",
+        json.dumps({"chunk_id": "SYNTHETIC-SECRET-INCOMPLETE"}),
+    ],
+)
+def test_malformed_chunk_jsonl_reports_only_line_number(tmp_path, content):
+    path = tmp_path / "synthetic-private-name.jsonl"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="line 1") as exc_info:
+        load_document_chunks_jsonl(path)
+
+    message = str(exc_info.value)
+    assert "SYNTHETIC-SECRET" not in message
+    assert str(path) not in message
+
+
+def test_chunks_file_and_source_dir_are_mutually_exclusive(capsys):
+    with pytest.raises(SystemExit):
+        benchmark_cli.parse_args(
+            [
+                "--chunks-file",
+                "synthetic-chunks.jsonl",
+                "--source-dir",
+                "synthetic-pdfs",
+            ]
+        )
+
+    error = capsys.readouterr().err
+    assert "not allowed with argument" in error
+    assert "synthetic-chunks.jsonl" not in error
+    assert "synthetic-pdfs" not in error
+
+
+def test_retrieval_workflow_reuses_chunks_without_ingestion(tmp_path, monkeypatch):
+    chunk = _chunk("leave-policy", "Employees receive 24 days of annual leave.")
+    chunks_path = tmp_path / "chunks.jsonl"
+    chunks_path.write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+    benchmark_path = tmp_path / "benchmark.jsonl"
+    benchmark_path.write_text(
+        _case(
+            "Q001",
+            "factual",
+            "How many days of annual leave do employees receive?",
+            required=[chunk.chunk_id],
+        ).model_dump_json()
+        + "\n",
+        encoding="utf-8",
+    )
+
+    def fail_if_ingestion_runs(*_args, **_kwargs):
+        raise AssertionError("The pre-ingested chunk path invoked PDF ingestion.")
+
+    monkeypatch.setattr(benchmark_cli, "build_docling_pdf_converter", fail_if_ingestion_runs)
+    monkeypatch.setattr(benchmark_cli, "build_hybrid_chunker", fail_if_ingestion_runs)
+    monkeypatch.setattr(benchmark_cli, "ingest_pdfs", fail_if_ingestion_runs)
+    monkeypatch.setattr(benchmark_cli, "write_private_results", lambda *_args, **_kwargs: None)
+    args = benchmark_cli.parse_args(
+        [
+            "--benchmark",
+            str(benchmark_path),
+            "--chunks-file",
+            str(chunks_path),
+            "--mode",
+            "retrieval",
+            "--retrieval-config",
+            "bm25",
+        ]
+    )
+
+    summary = benchmark_cli.run(args)
+
+    assert summary["status"] == "completed"
+    assert summary["retrieval_metrics"]["bm25"]["hit@1"] == 1.0
 
 
 def test_retrieval_metrics_exclude_unanswerable_and_measure_hit_full_recall_and_mrr():

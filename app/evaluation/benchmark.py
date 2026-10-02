@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from app.evaluation.ragas_eval import RagasEvaluationRecord
 from app.generation.grounding import answer_is_supported
 from app.generation.models import AnswerStatus, GroundedAnswer
+from app.ingestion import DocumentChunk
 from app.retrieval.models import RetrievalResult
 
 
@@ -139,6 +140,38 @@ def load_benchmark_jsonl(path: str | Path) -> list[BenchmarkCase]:
     if not cases:
         raise ValueError("Benchmark file contains no records.")
     return cases
+
+
+def load_document_chunks_jsonl(path: str | Path) -> list[DocumentChunk]:
+    """Load locally ingested chunks without exposing record content in errors."""
+    chunk_path = Path(path).expanduser().resolve()
+    if not chunk_path.is_file():
+        raise FileNotFoundError("Chunk JSONL file does not exist or is not readable.")
+
+    chunks: list[DocumentChunk] = []
+    seen_ids: set[str] = set()
+    try:
+        with chunk_path.open("r", encoding="utf-8") as chunk_file:
+            for line_number, raw_line in enumerate(chunk_file, start=1):
+                if not raw_line.strip():
+                    continue
+                try:
+                    payload = json.loads(raw_line)
+                    chunk = DocumentChunk.model_validate(payload)
+                except (json.JSONDecodeError, ValidationError) as exc:
+                    raise ValueError(
+                        f"Invalid chunk record at line {line_number}."
+                    ) from exc
+                if chunk.chunk_id in seen_ids:
+                    raise ValueError(f"Duplicate chunk ID at line {line_number}.")
+                seen_ids.add(chunk.chunk_id)
+                chunks.append(chunk)
+    except (OSError, UnicodeError) as exc:
+        raise ValueError("Chunk JSONL file could not be read as UTF-8 text.") from exc
+
+    if not chunks:
+        raise ValueError("Chunk JSONL file contains no records.")
+    return chunks
 
 
 def benchmark_composition(cases: Sequence[BenchmarkCase]) -> dict[str, Any]:
