@@ -380,3 +380,40 @@ Initial and repaired claim metrics remain separate. After a retry, no further
 repair eligibility is reported. Model refusal reasons/errors and all generated
 answer, claim, question, evidence and value text remain excluded from diagnostic
 output.
+
+## Cross-encoder support experiment (disabled)
+
+The final synthetic experiment reuses `cross-encoder/ms-marco-MiniLM-L-6-v2`
+through `CrossEncoderSupportScorer`, which accepts the existing reranker's
+`scoring_model` by dependency injection. It loads no model itself. Scores are
+raw relevance scores, not probabilities or logical entailment judgments.
+
+The experiment lives in `app/evaluation/cross_encoder_support.py`; production
+generation, retrieval, configuration, and `grounding.py` do not import it. There
+is no production cross-encoder support flag or default threshold. Lexical support
+remains at 0.65, and the prior bi-encoder support experiment remains disabled.
+
+Sixty fixed synthetic pairs cover paraphrases and adversarial negatives, with
+40 calibration and 20 validation pairs. The predeclared criterion requires zero
+false positives, at least 80% recall, and an additional true positive over guarded
+lexical on each split. The threshold is selected using calibration only.
+This criterion was not met. The exploratory combined rule improved synthetic
+recall but retained lexical false positives and conservatively rejected several
+valid grammatical transformations. It is not enabled or tuned further.
+
+The experimental decision combines the unchanged 0.65 lexical threshold with an
+explicit raw-score threshold, behind authority/citation checks and stricter
+repair-derived hard gates. Condition payloads are compared as well as markers.
+Each claim must pass on a cited authoritative body statement. Support elsewhere
+only returns the existing citation-repair eligibility; the experiment never
+performs generation or adds another repair call. Long model inputs and invalid
+scores fail closed. No private evaluation or Ollama is involved.
+
+See [the measured synthetic report](CROSS_ENCODER_SUPPORT_EXPERIMENT.md) for
+distributions, all candidate thresholds, baseline versus incremental errors,
+and limitations. Reproduce locally using cached model weights only:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/calibrate_cross_encoder_grounding.py `
+  --report docs/CROSS_ENCODER_SUPPORT_EXPERIMENT.md
+```
