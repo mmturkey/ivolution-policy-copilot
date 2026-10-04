@@ -10,9 +10,11 @@ from pathlib import Path, PureWindowsPath
 from typing import Any, Protocol
 
 from app.config import Settings
+from app.generation.authority import DocumentAuthorityCatalog
 from app.generation.models import GroundedAnswer
 from app.generation.ollama import OllamaConfig, OllamaGenerator
 from app.generation.service import GroundedGenerationService
+from app.generation.semantic import EmbeddingSemanticScorer, SemanticSupportScorer
 from app.ingestion import (
     DocumentChunk,
     IngestedDocument,
@@ -81,6 +83,8 @@ class IngestionSummary:
 class RetrievalState:
     retriever: Searcher
     chunk_count: int
+    authority_catalog: DocumentAuthorityCatalog | None = None
+    semantic_scorer: SemanticSupportScorer | None = None
 
 
 MODEL_FAILURE_REASONS = {
@@ -147,7 +151,8 @@ class RagService:
                     model=settings.ollama_model,
                     timeout_seconds=settings.ollama_timeout_seconds,
                 )
-            )
+            ),
+            min_semantic_score=settings.semantic_threshold,
         )
         self._health_checker = health_checker or OllamaHealthChecker(settings)
         self._state: RetrievalState | None = None
@@ -163,6 +168,12 @@ class RagService:
                 if not chunks:
                     raise IngestionFailedError()
                 replacement = self._index_builder(chunks)
+                replacement = RetrievalState(
+                    retriever=replacement.retriever,
+                    chunk_count=replacement.chunk_count,
+                    authority_catalog=DocumentAuthorityCatalog(chunks),
+                    semantic_scorer=replacement.semantic_scorer,
+                )
             except RagServiceError:
                 raise
             except Exception as exc:
@@ -188,7 +199,13 @@ class RagService:
             raise RetrievalNotReadyError()
 
         evidence = state.retriever.search(normalized, top_k=self.settings.rerank_top_k)
-        answer = self._generation_service.answer(normalized, evidence)
+        if state.authority_catalog is not None and isinstance(self._generation_service, GroundedGenerationService):
+            answer = self._generation_service.answer(
+                normalized, evidence, authority_catalog=state.authority_catalog,
+                semantic_scorer=state.semantic_scorer,
+            )
+        else:
+            answer = self._generation_service.answer(normalized, evidence)
         if answer.status == "refused" and answer.reason in MODEL_FAILURE_REASONS:
             raise ModelServiceError()
         return answer.model_copy(update={"reason": _public_reason(answer)})
@@ -261,7 +278,10 @@ class RagService:
             CrossEncoderReranker(),
             candidate_depth=self.settings.retrieval_top_k,
         )
-        return RetrievalState(retriever=retriever, chunk_count=len(chunks))
+        return RetrievalState(
+            retriever=retriever, chunk_count=len(chunks),
+            semantic_scorer=EmbeddingSemanticScorer(dense.embedding_model),
+        )
 
 
 def _public_reason(answer: GroundedAnswer) -> str:

@@ -23,6 +23,11 @@ class SentenceTransformerEmbeddingModel:
         self.model_name = model_name
         self._model = SentenceTransformer(model_name)
 
+    def fits_input_window(self, texts: Sequence[str]) -> bool:
+        """Allow grounding to fail closed instead of scoring a truncated claim."""
+        tokens = self._model.tokenizer(list(texts), truncation=False, padding=False)["input_ids"]
+        return all(len(ids) <= self._model.max_seq_length for ids in tokens)
+
     def encode(self, texts: Sequence[str]) -> np.ndarray:
         return np.asarray(
             self._model.encode(

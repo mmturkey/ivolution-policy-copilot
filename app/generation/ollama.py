@@ -7,6 +7,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
+from app.generation.models import ModelGeneration
+
 
 class GenerationError(RuntimeError):
     pass
@@ -36,7 +38,7 @@ class OllamaGenerator:
             "model": self.config.model,
             "prompt": prompt,
             "stream": False,
-            "format": "json",
+            "format": ModelGeneration.model_json_schema(),
             "options": {"temperature": 0},
         }
         request = urllib.request.Request(

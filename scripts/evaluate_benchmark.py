@@ -28,6 +28,7 @@ from app.evaluation import (
     write_sanitized_markdown,
 )
 from app.generation import GroundedGenerationService, OllamaConfig, OllamaGenerator
+from app.generation.semantic import EmbeddingSemanticScorer
 from app.generation.synthetic import build_generation_corpus
 from app.ingestion import build_docling_pdf_converter, build_hybrid_chunker, ingest_pdfs
 from app.retrieval import (
@@ -88,6 +89,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--retrieval-depth", type=int, default=20)
     parser.add_argument("--rrf-k", type=int, default=60)
     parser.add_argument("--dense-model", default="sentence-transformers/all-MiniLM-L6-v2")
+    parser.add_argument("--semantic-threshold", type=float, default=None,
+                        help="Opt-in local cosine grounding cutoff in (0, 1]; not entailment.")
     parser.add_argument("--cross-encoder-model", default="cross-encoder/ms-marco-MiniLM-L-6-v2")
     parser.add_argument("--ollama-model", default=None)
     parser.add_argument("--ollama-base-url", default=None)
@@ -140,7 +143,11 @@ def run(args: argparse.Namespace) -> dict:
         needed.add(args.pipeline_config)
 
     build_started = time.perf_counter()
-    retrievers = _build_retrievers(chunks, needed, args)
+    threshold = getattr(args, "semantic_threshold", None)
+    if threshold is not None and not 0 < threshold <= 1:
+        raise ValueError("Invalid semantic threshold.")
+    embedding_model = SentenceTransformerEmbeddingModel(args.dense_model) if threshold is not None and mode in {"full", "both"} else None
+    retrievers = _build_retrievers(chunks, needed, args, embedding_model=embedding_model)
     index_build_seconds = round(time.perf_counter() - build_started, 4)
 
     payload: dict = {
@@ -159,7 +166,11 @@ def run(args: argparse.Namespace) -> dict:
         ]
 
     if mode in {"full", "both"}:
-        service = GroundedGenerationService(_build_ollama_generator(args))
+        service = GroundedGenerationService(
+            _build_ollama_generator(args), authority_chunks=chunks,
+            semantic_scorer=EmbeddingSemanticScorer(embedding_model) if embedding_model is not None else None,
+            min_semantic_score=threshold,
+        )
         pipeline_retriever = retrievers[args.pipeline_config]
         warm_up_pipeline(pipeline_retriever, service, cases, top_k=args.top_k)
         pipeline = evaluate_pipeline(
@@ -231,7 +242,7 @@ def _load_chunks(args: argparse.Namespace):
     return [chunk for document in documents for chunk in document.chunks]
 
 
-def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace) -> dict[str, object]:
+def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace, *, embedding_model=None) -> dict[str, object]:
     retrievers: dict[str, object] = {}
     bm25 = BM25Retriever(chunks)
     retrievers["bm25"] = bm25
@@ -240,7 +251,7 @@ def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace) -> dic
 
     dense = DenseRetriever(
         chunks,
-        embedding_model=SentenceTransformerEmbeddingModel(args.dense_model),
+        embedding_model=embedding_model or SentenceTransformerEmbeddingModel(args.dense_model),
     )
     retrievers["dense"] = dense
     rrf = ReciprocalRankFusionRetriever(

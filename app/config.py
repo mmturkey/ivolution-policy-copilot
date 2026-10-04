@@ -20,8 +20,11 @@ class Settings:
     ollama_timeout_seconds: float = 60.0
     health_timeout_seconds: float = 2.0
     ocr_backend: str = "tesseract_cli"
+    semantic_threshold: float | None = None
 
     def __post_init__(self) -> None:
+        if self.semantic_threshold is not None and not 0 < self.semantic_threshold <= 1:
+            raise ValueError("RAG_SEMANTIC_THRESHOLD must be in (0, 1].")
         _validate_loopback_url(self.ollama_base_url)
         _validate_local_directory(self.source_dir, "RAG_SOURCE_DIR")
         _validate_local_directory(self.index_dir, "RAG_INDEX_DIR")
@@ -53,6 +56,7 @@ class Settings:
             ollama_timeout_seconds=_env_float("OLLAMA_TIMEOUT_SECONDS", 60.0),
             health_timeout_seconds=_env_float("RAG_HEALTH_TIMEOUT_SECONDS", 2.0),
             ocr_backend=os.getenv("RAG_OCR_BACKEND", "tesseract_cli"),
+            semantic_threshold=_env_float("RAG_SEMANTIC_THRESHOLD", 0.92) if os.getenv("RAG_SEMANTIC_THRESHOLD") else None,
         )
 
 
