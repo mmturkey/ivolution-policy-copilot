@@ -7,7 +7,7 @@ from app.retrieval.models import RetrievalResult
 
 
 def test_generation_evaluation_is_stable_with_synthetic_generator():
-    service = GroundedGenerationService(SyntheticExpectedGenerator())
+    service = GroundedGenerationService(SyntheticExpectedGenerator(), generation_mode="freeform")
     cases = build_generation_evaluation_cases()
     evidence_by_case = _evidence_by_case()
 

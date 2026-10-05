@@ -42,8 +42,8 @@ def render_sanitized_markdown(payload: dict[str, Any]) -> str:
         "",
         "## Retrieval Comparison",
         "",
-        "| Retriever | Hit@1 | Hit@3 | Hit@5 | Full Evidence@5 | MRR | Mean latency (s) |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Retriever | Hit@1 | Hit@3 | Hit@5 | Hit@10 | Full Evidence@5 | Full Evidence@10 | MRR (top 5) | Mean latency (s) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for result in retrieval:
         metrics = result["metrics"]
@@ -55,7 +55,9 @@ def render_sanitized_markdown(payload: dict[str, Any]) -> str:
                     _metric(metrics.get("hit@1")),
                     _metric(metrics.get("hit@3")),
                     _metric(metrics.get("hit@5")),
+                    _metric(metrics.get("hit@10")),
                     _metric(metrics.get("full_evidence@5")),
+                    _metric(metrics.get("full_evidence@10")),
                     _metric(metrics.get("mrr")),
                     _latency(metrics.get("mean_latency_seconds")),
                 ]
@@ -115,6 +117,8 @@ def render_sanitized_markdown(payload: dict[str, Any]) -> str:
                 f"- P95 retrieval latency: {_latency(latency['retrieval_p95_seconds'])} seconds",
                 f"- Mean generation latency: {_latency(latency['generation_mean_seconds'])} seconds",
                 f"- P95 generation latency: {_latency(latency['generation_p95_seconds'])} seconds",
+                f"- Mean evidence selection latency (included in generation stage): {_latency(latency.get('evidence_selection_mean_seconds'))} seconds",
+                f"- P95 evidence selection latency: {_latency(latency.get('evidence_selection_p95_seconds'))} seconds",
                 f"- Mean total latency: {_latency(latency['total_mean_seconds'])} seconds",
                 f"- P95 total latency: {_latency(latency['total_p95_seconds'])} seconds",
                 "- One warm-up request was excluded from measured pipeline latency.",

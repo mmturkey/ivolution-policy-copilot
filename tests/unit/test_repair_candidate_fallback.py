@@ -120,7 +120,7 @@ def test_model_refusal_and_invalid_citations_never_retry():
     for raw in (output(None, [], status="refused"), output("Staff obtain annual vacation.", ["unknown"])):
         generator = Generator([raw])
         trace = GenerationDiagnostics()
-        assert GroundedGenerationService(generator).answer("Synthetic policy?", items, diagnostics=trace).status == "refused"
+        assert GroundedGenerationService(generator, generation_mode="freeform").answer("Synthetic policy?", items, diagnostics=trace).status == "refused"
         assert trace.generation_calls == 1 and not trace.repair_attempted
 
 
@@ -190,7 +190,7 @@ def test_diagnostics_emit_only_safe_fallback_labels_and_values():
             return items
     case = BenchmarkCase(id="SYN-fallback", category="factual", question="SYNTHETIC-SECRET-QUESTION", required_chunk_ids=[items[0].chunk_id])
     generator = Generator([output("Staff obtain annual vacation.", [items[0].chunk_id]), output(items[0].chunk.text, [items[0].chunk_id])])
-    [record] = diagnose_cases([case], [items[0].chunk], Retriever(), generator=generator)
+    [record] = diagnose_cases([case], [items[0].chunk], Retriever(), generation_mode="freeform", generator=generator)
     assert record["repair_eligibility_reason"] == "unique_candidate_fallback"
     assert record["generation_calls"] == 2 and record["actual_status"] == "answered"
     serialized = json.dumps(record)

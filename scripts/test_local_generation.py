@@ -10,11 +10,14 @@ from app.generation.ollama import OllamaConfig, OllamaGenerator
 from app.generation.service import GroundedGenerationService
 from app.generation.synthetic import build_generation_corpus, build_generation_evaluation_cases
 from app.retrieval.models import RetrievalResult
+from app.generation.evidence import StatementEvidenceSelector
+from app.retrieval import SentenceTransformersCrossEncoderModel
 
 
 def main() -> None:
     config = OllamaConfig.from_env()
-    service = GroundedGenerationService(OllamaGenerator(config))
+    service = GroundedGenerationService(OllamaGenerator(config),
+        evidence_selector=StatementEvidenceSelector(SentenceTransformersCrossEncoderModel()))
     corpus = {chunk.chunk_id: chunk for chunk in build_generation_corpus()}
     summaries = []
 

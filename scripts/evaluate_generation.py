@@ -48,7 +48,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     generator = _build_generator(args)
-    service = GroundedGenerationService(generator)
+    # Legacy scripted baseline; the production benchmark defaults to extractive.
+    service = GroundedGenerationService(generator, generation_mode="freeform")
     cases = build_generation_evaluation_cases()
     corpus = {chunk.chunk_id: chunk for chunk in build_generation_corpus()}
     evidence_by_case = {
@@ -73,7 +74,7 @@ def _build_generator(args: argparse.Namespace):
         config = OllamaConfig(base_url=config.base_url, model=args.model, timeout_seconds=config.timeout_seconds)
     if args.base_url:
         config = OllamaConfig(base_url=args.base_url.rstrip("/"), model=config.model, timeout_seconds=config.timeout_seconds)
-    return OllamaGenerator(config)
+    return OllamaGenerator(config, generation_mode="freeform")
 
 
 def _payload(status: str, answer: str | None, citation_chunk_ids: list[str], reason: str) -> str:

@@ -56,7 +56,7 @@ def test_citation_repair_is_once_and_preserves_original_claims():
     items = evidence("Employees receive 24 annual leave days.", "Unused leave carryover is limited to 5 days.")
     text = "Employees receive 24 annual leave days. Unused leave carryover is limited to 5 days."
     generator = SequenceGenerator(text, [items[0].chunk_id], [item.chunk_id for item in items])
-    assert GroundedGenerationService(generator).answer("Leave policy?", items).status == "answered"
+    assert GroundedGenerationService(generator, generation_mode="freeform").answer("Leave policy?", items).status == "answered"
     assert generator.calls == 2
 
 
@@ -64,14 +64,14 @@ def test_citation_repair_is_once_and_preserves_original_claims():
 def test_hallucinations_and_polarity_do_not_trigger_repair(claim):
     items = evidence("Employees receive 24 annual leave days.")
     generator = SequenceGenerator(claim, [items[0].chunk_id], [items[0].chunk_id])
-    assert GroundedGenerationService(generator).answer("Leave policy?", items).status == "refused"
+    assert GroundedGenerationService(generator, generation_mode="freeform").answer("Leave policy?", items).status == "refused"
     assert generator.calls == 1
 
 
 def test_failed_repair_cannot_retry_again():
     items = evidence("Employees receive 24 annual leave days.", "Unused leave carryover is limited to 5 days.")
     generator = SequenceGenerator("Unused leave carryover is limited to 5 days.", [items[0].chunk_id], [items[0].chunk_id])
-    assert GroundedGenerationService(generator).answer("Leave policy?", items).status == "refused"
+    assert GroundedGenerationService(generator, generation_mode="freeform").answer("Leave policy?", items).status == "refused"
     assert generator.calls == 2
 
 
@@ -98,5 +98,5 @@ def test_citation_repair_cannot_rewrite_answer():
                 return json.dumps(payload)
             return raw
     generator = RewritingGenerator("Unused leave carryover is limited to 5 days.", [items[0].chunk_id], [items[1].chunk_id])
-    assert GroundedGenerationService(generator).answer("Leave policy?", items).status == "refused"
+    assert GroundedGenerationService(generator, generation_mode="freeform").answer("Leave policy?", items).status == "refused"
     assert generator.calls == 2

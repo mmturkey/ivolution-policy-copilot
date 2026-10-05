@@ -62,8 +62,8 @@ def test_synthetic_paraphrase_fails_but_evidence_aligned_answer_passes(source, p
     assert after.supported and after.claims[0].support_path == "lexical"
     before_generator = ScriptedGenerator(paraphrase, [[items[0].chunk_id], [items[0].chunk_id]])
     after_generator = ScriptedGenerator(aligned, [[items[0].chunk_id]])
-    assert GroundedGenerationService(before_generator).answer("Synthetic rule?", items).status == "refused"
-    service = GroundedGenerationService(after_generator)
+    assert GroundedGenerationService(before_generator, generation_mode="freeform").answer("Synthetic rule?", items).status == "refused"
+    service = GroundedGenerationService(after_generator, generation_mode="freeform")
     assert service.min_token_overlap == 0.65
     assert service.semantic_scorer is None and service.min_semantic_score is None
     assert service.answer("Synthetic rule?", items).status == "answered"
@@ -86,7 +86,7 @@ def test_evidence_aligned_style_does_not_make_unsafe_claims_supported(source, cl
     assert not assessment.supported and not assessment.repairable
     assert assessment.reason == reason
     generator = ScriptedGenerator(claim, [[items[0].chunk_id]])
-    assert GroundedGenerationService(generator).answer("Synthetic rule?", items).status == "refused"
+    assert GroundedGenerationService(generator, generation_mode="freeform").answer("Synthetic rule?", items).status == "refused"
     assert len(generator.prompts) == 1
 
 
@@ -126,7 +126,7 @@ def test_repair_prompt_uses_direct_authoritative_support_and_preserves_answer_co
         assert requirement in prompt
     assert answer in prompt
     generator = ScriptedGenerator(answer, [[items[0].chunk_id], [item.chunk_id for item in items]])
-    result = GroundedGenerationService(generator).answer("Synthetic rules?", items)
+    result = GroundedGenerationService(generator, generation_mode="freeform").answer("Synthetic rules?", items)
     assert result.status == "answered" and result.answer == answer
     assert [citation.chunk_id for citation in result.citations] == [item.chunk_id for item in items]
     assert [citation.page_numbers for citation in result.citations] == [[1], [2]]

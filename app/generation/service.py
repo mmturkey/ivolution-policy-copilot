@@ -12,13 +12,17 @@ from app.generation.grounding import (
     build_citations,
     parse_model_generation,
 )
-from app.generation.models import GroundedAnswer
+from app.generation.models import GenerationMode, GroundedAnswer
+from app.generation.extractive import construct_extractive_answer, select_evidence_ids
+from app.generation.ollama import GenerationError
 from app.generation.semantic import SemanticSupportScorer
+from app.generation.evidence import StatementEvidenceSelector
 from app.generation.repair import plan_repair, rewrite_preserves_coverage, select_repair_evidence
 from app.ingestion import DocumentChunk
 from app.generation.prompting import (
     build_citation_repair_prompt,
     build_grounded_prompt,
+    build_extractive_prompt,
 )
 from app.retrieval.models import RetrievalResult
 
@@ -37,6 +41,11 @@ class GenerationDiagnostics:
     initial_grounding_reason: str = "not_applicable"
     final_grounding_reason: str = "not_applicable"
     generation_calls: int = 0
+    evidence_selection_seconds: float = 0.0
+    evidence_candidate_count: int = 0
+    evidence_selected_count: int = 0
+    evidence_excluded_count: int = 0
+    selected_chunk_ids: tuple[str, ...] = ()
 
 
 class GroundedGenerationService:
@@ -49,15 +58,21 @@ class GroundedGenerationService:
         authority_chunks: Sequence[DocumentChunk] = (),
         semantic_scorer: SemanticSupportScorer | None = None,
         min_semantic_score: float | None = None,
+        evidence_selector: StatementEvidenceSelector | None = None,
+        generation_mode: GenerationMode = "extractive",
     ) -> None:
+        if generation_mode not in {"extractive", "freeform"}:
+            raise ValueError("Invalid generation mode.")
+        self.generation_mode = generation_mode
         self.generator = generator
         self.min_evidence_count = min_evidence_count
         self.min_token_overlap = min_token_overlap
         self.authority_catalog = DocumentAuthorityCatalog(authority_chunks)
         if min_semantic_score is not None and not 0 < min_semantic_score <= 1:
             raise ValueError("Semantic threshold must be in (0, 1].")
-        self.semantic_scorer = semantic_scorer
-        self.min_semantic_score = min_semantic_score
+        self.semantic_scorer = semantic_scorer if generation_mode == "freeform" else None
+        self.min_semantic_score = min_semantic_score if generation_mode == "freeform" else None
+        self.evidence_selector = evidence_selector
 
     def answer(
         self,
@@ -67,10 +82,12 @@ class GroundedGenerationService:
         authority_catalog: DocumentAuthorityCatalog | None = None,
         semantic_scorer: SemanticSupportScorer | None = None,
         diagnostics: GenerationDiagnostics | None = None,
+        evidence_selector: StatementEvidenceSelector | None = None,
     ) -> GroundedAnswer:
         trace = GenerationDiagnostics()
         result = self._answer(question, evidence, authority_catalog=authority_catalog,
-                              semantic_scorer=semantic_scorer, trace=trace)
+                              semantic_scorer=semantic_scorer, trace=trace,
+                              evidence_selector=evidence_selector or self.evidence_selector)
         if trace.final_grounding_reason == "not_applicable":
             if result.status == "conflict":
                 trace.final_grounding_reason = "conflict"
@@ -99,6 +116,7 @@ class GroundedGenerationService:
         authority_catalog: DocumentAuthorityCatalog | None,
         semantic_scorer: SemanticSupportScorer | None,
         trace: GenerationDiagnostics,
+        evidence_selector: StatementEvidenceSelector | None,
     ) -> GroundedAnswer:
         if not question.strip():
             return _refusal("empty_question")
@@ -144,9 +162,55 @@ class GroundedGenerationService:
 
             generation_evidence = [
                 result
-                for result in evidence
+                for result in generation_evidence
                 if result.chunk_id in allowed_ids
             ]
+
+        pack = None
+        if evidence_selector is not None:
+            # Resolve/filter the full candidate pool before any relevance selection.
+            authoritative = select_repair_evidence(question, generation_evidence, catalog)
+            try:
+                pack = evidence_selector.select(question, authoritative)
+            except Exception:
+                trace.final_grounding_reason = "evidence_selection_failed"
+                return _refusal("evidence_selection_failed")
+            trace.evidence_selection_seconds = pack.selection_seconds
+            trace.evidence_candidate_count = pack.candidate_count
+            trace.evidence_selected_count = len(pack.units)
+            trace.evidence_excluded_count = pack.excluded_count
+            generation_evidence = list(pack.evidence)
+            if not generation_evidence:
+                return _refusal("insufficient_evidence")
+        trace.selected_chunk_ids = tuple(result.chunk_id for result in generation_evidence)
+
+        if self.generation_mode == "extractive":
+            if pack is None or not 1 <= len(pack.units) <= 8:
+                trace.final_grounding_reason = "evidence_selection_required"
+                return _refusal("evidence_selection_required")
+            try:
+                raw_output = self._generate(build_extractive_prompt(question, pack.units), trace)
+                selected = select_evidence_ids(raw_output, pack.units)
+                if selected and not evidence_selector.selection_is_relevant(question, selected, pack):
+                    trace.final_grounding_reason = "irrelevant_evidence_selection"
+                    return _refusal("irrelevant_evidence_selection")
+                result = construct_extractive_answer(
+                    selected, generation_evidence, min_token_overlap=self.min_token_overlap,
+                    reason=authority.reason if authority.status == "selected" else "supported",
+                )
+            except GenerationValidationError as exc:
+                trace.final_grounding_reason = str(exc)
+                return _refusal(str(exc))
+            except GenerationError as exc:
+                reason = str(exc) if str(exc) in {"ollama_timeout", "ollama_unavailable", "ollama_invalid_response_json", "ollama_empty_response"} else "generation_failed"
+                trace.final_grounding_reason = "generation_failed"
+                return _refusal(reason)
+            except Exception:
+                trace.final_grounding_reason = "generation_failed"
+                return _refusal("generation_failed")
+            trace.initial_grounding_reason = "supported" if result.status == "answered" else "model_refused"
+            trace.final_grounding_reason = trace.initial_grounding_reason
+            return result
 
         prompt = build_grounded_prompt(
             question,

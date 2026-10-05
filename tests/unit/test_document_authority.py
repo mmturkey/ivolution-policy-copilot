@@ -116,7 +116,7 @@ def test_explicit_separate_supersession_preserves_service_reason_and_filters_pro
             assert obsolete[1].chunk_id not in prompt
             assert active[0].chunk_id not in prompt
             return json.dumps({"status": "answered", "answer": active[1].text, "citation_chunk_ids": [active[1].chunk_id]})
-    service = GroundedGenerationService(Generator(), authority_chunks=active + obsolete + [statement])
+    service = GroundedGenerationService(Generator(), generation_mode="freeform", authority_chunks=active + obsolete + [statement])
     answer = service.answer("Current leave days?", evidence)
     assert answer.status == "answered"
     assert answer.reason == "explicit_supersession"
@@ -178,7 +178,7 @@ def test_obsolete_numbers_and_metadata_never_reach_generator():
             assert "21 annual" not in prompt
             assert "Version: 2" not in prompt
             return json.dumps({"status": "answered", "answer": "Employees receive 24 annual leave days.", "citation_chunk_ids": [new[1].chunk_id]})
-    service = GroundedGenerationService(Generator(), authority_chunks=old + new)
+    service = GroundedGenerationService(Generator(), generation_mode="freeform", authority_chunks=old + new)
     answer = service.answer("How many leave days?", [result(old[1]), result(new[0]), result(new[1])])
     assert answer.status == "answered"
     assert [citation.chunk_id for citation in answer.citations] == [new[1].chunk_id]
@@ -211,7 +211,7 @@ def test_unknown_authoritative_content_does_not_use_retrieved_obsolete_value():
     class NoGenerator:
         def generate(self, prompt):
             raise AssertionError("Generation must not receive obsolete-only evidence")
-    answer = GroundedGenerationService(NoGenerator(), authority_chunks=old + new).answer("Leave days?", [result(old[1])])
+    answer = GroundedGenerationService(NoGenerator(), generation_mode="freeform", authority_chunks=old + new).answer("Leave days?", [result(old[1])])
     assert answer.status == "refused"
 
 
@@ -220,7 +220,7 @@ def test_authority_conflict_does_not_invoke_generator():
     class NoGenerator:
         def generate(self, prompt):
             raise AssertionError("No generator call for ambiguous authority")
-    answer = GroundedGenerationService(NoGenerator(), authority_chunks=old + new).answer("Leave days?", [result(old[1]), result(new[1])])
+    answer = GroundedGenerationService(NoGenerator(), generation_mode="freeform", authority_chunks=old + new).answer("Leave days?", [result(old[1]), result(new[1])])
     assert answer.status == "conflict"
 
 
@@ -231,7 +231,7 @@ def test_historical_service_preserves_catalogue_authority_after_metadata_removed
         def generate(self, prompt):
             assert "24 annual" not in prompt
             return json.dumps({"status": "answered", "answer": old[1].text, "citation_chunk_ids": [old[1].chunk_id]})
-    answer = GroundedGenerationService(Generator(), authority_chunks=old + new).answer("Leave days in 2024?", [result(old[1]), result(new[1])])
+    answer = GroundedGenerationService(Generator(), generation_mode="freeform", authority_chunks=old + new).answer("Leave days in 2024?", [result(old[1]), result(new[1])])
     assert answer.status == "answered"
 
 

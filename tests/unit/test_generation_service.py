@@ -36,7 +36,7 @@ def test_supported_answer_succeeds_with_structured_citation_metadata():
                 citation_chunk_ids=["hr-leave-2025-0001"],
                 reason="supported",
             )
-        )
+        ), generation_mode="freeform"
     )
 
     answer = service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
@@ -66,7 +66,7 @@ def test_hallucinated_citation_id_is_rejected_as_refusal():
                 citation_chunk_ids=["fake-chunk-999"],
                 reason="supported",
             )
-        )
+        ), generation_mode="freeform"
     )
 
     answer = service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
@@ -85,7 +85,7 @@ def test_unsupported_claim_is_refused_even_with_valid_citation():
                 citation_chunk_ids=["hr-leave-2025-0001"],
                 reason="supported",
             )
-        )
+        ), generation_mode="freeform"
     )
 
     answer = service.answer("What is the leave policy?", [_result("hr-leave-2025-0001")])
@@ -95,7 +95,7 @@ def test_unsupported_claim_is_refused_even_with_valid_citation():
 
 
 def test_out_of_corpus_question_is_refused_without_evidence():
-    service = GroundedGenerationService(StaticGenerator("{}"))
+    service = GroundedGenerationService(StaticGenerator("{}"), generation_mode="freeform")
 
     answer = service.answer("What is the dental insurance copay?", [])
 
@@ -112,7 +112,7 @@ def test_explicit_policy_supersession_uses_superseding_policy():
                 citation_chunk_ids=["leave-2026-superseding-0001"],
                 reason="supported",
             )
-        )
+        ), generation_mode="freeform"
     )
 
     answer = service.answer(
@@ -126,7 +126,7 @@ def test_explicit_policy_supersession_uses_superseding_policy():
 
 
 def test_unresolved_contradiction_returns_conflict_and_cites_both():
-    service = GroundedGenerationService(StaticGenerator("{}"))
+    service = GroundedGenerationService(StaticGenerator("{}"), generation_mode="freeform")
 
     answer = service.answer(
         "What is the equipment purchase limit?",
@@ -149,7 +149,7 @@ def test_unrelated_policy_conflict_does_not_override_table_answer():
                 citation_chunk_ids=["equipment-table-0001"],
                 reason="supported",
             )
-        )
+        ), generation_mode="freeform"
     )
 
     answer = service.answer(
@@ -167,7 +167,7 @@ def test_unrelated_policy_conflict_does_not_override_table_answer():
 
 def test_unrelated_policy_conflict_does_not_override_refusal():
     service = GroundedGenerationService(
-        StaticGenerator(_raw(status="refused", answer=None, citation_chunk_ids=[], reason="insufficient_evidence"))
+        StaticGenerator(_raw(status="refused", answer=None, citation_chunk_ids=[], reason="insufficient_evidence")), generation_mode="freeform"
     )
 
     answer = service.answer(
@@ -188,7 +188,7 @@ def test_table_derived_answer_is_supported():
                 citation_chunk_ids=["equipment-table-0001"],
                 reason="supported",
             )
-        )
+        ), generation_mode="freeform"
     )
 
     answer = service.answer("What torque is listed for VX-9?", [_result("equipment-table-0001")])
@@ -200,7 +200,7 @@ def test_table_derived_answer_is_supported():
 
 
 def test_malformed_model_output_is_handled_safely():
-    service = GroundedGenerationService(StaticGenerator("not json"))
+    service = GroundedGenerationService(StaticGenerator("not json"), generation_mode="freeform")
 
     answer = service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
 
@@ -209,7 +209,7 @@ def test_malformed_model_output_is_handled_safely():
 
 
 def test_generator_failure_is_handled_explicitly():
-    service = GroundedGenerationService(StaticGenerator(TimeoutError("local_timeout")))
+    service = GroundedGenerationService(StaticGenerator(TimeoutError("local_timeout")), generation_mode="freeform")
 
     answer = service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
 

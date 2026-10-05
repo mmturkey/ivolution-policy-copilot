@@ -21,8 +21,13 @@ class Settings:
     health_timeout_seconds: float = 2.0
     ocr_backend: str = "tesseract_cli"
     semantic_threshold: float | None = None
+    generation_candidate_depth: int = 12
+    evidence_max_statements: int = 6
+    generation_mode: str = "extractive"
 
     def __post_init__(self) -> None:
+        if self.generation_mode not in {"extractive", "freeform"}:
+            raise ValueError("RAG_GENERATION_MODE must be extractive or freeform.")
         if self.semantic_threshold is not None and not 0 < self.semantic_threshold <= 1:
             raise ValueError("RAG_SEMANTIC_THRESHOLD must be in (0, 1].")
         _validate_loopback_url(self.ollama_base_url)
@@ -33,6 +38,8 @@ class Settings:
             raise ValueError("Retrieval depths must be positive.")
         if self.retrieval_top_k < self.rerank_top_k:
             raise ValueError("RAG_RETRIEVAL_TOP_K must be at least RAG_RERANK_TOP_K.")
+        if self.generation_candidate_depth <= 0 or not 1 <= self.evidence_max_statements <= 8:
+            raise ValueError("Invalid generation evidence limits.")
         if self.max_question_chars <= 0:
             raise ValueError("RAG_MAX_QUESTION_CHARS must be positive.")
         if self.ollama_timeout_seconds <= 0 or self.health_timeout_seconds <= 0:
@@ -57,6 +64,9 @@ class Settings:
             health_timeout_seconds=_env_float("RAG_HEALTH_TIMEOUT_SECONDS", 2.0),
             ocr_backend=os.getenv("RAG_OCR_BACKEND", "tesseract_cli"),
             semantic_threshold=_env_float("RAG_SEMANTIC_THRESHOLD", 0.92) if os.getenv("RAG_SEMANTIC_THRESHOLD") else None,
+            generation_candidate_depth=_env_int("RAG_GENERATION_CANDIDATE_DEPTH", 12),
+            evidence_max_statements=_env_int("RAG_EVIDENCE_MAX_STATEMENTS", 6),
+            generation_mode=os.getenv("RAG_GENERATION_MODE", "extractive"),
         )
 
 

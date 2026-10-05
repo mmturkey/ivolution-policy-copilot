@@ -110,7 +110,7 @@ class SelectiveScorer:
 def test_semantic_citation_repair_occurs_once_using_other_authoritative_evidence():
     items = evidence("Equipment inspections require supervisor approval.", "Employees receive annual leave.")
     generator = Generator("Staff obtain annual vacation.", [[items[0].chunk_id], [items[1].chunk_id]])
-    service = GroundedGenerationService(generator, semantic_scorer=SelectiveScorer(), min_semantic_score=0.92)
+    service = GroundedGenerationService(generator, generation_mode="freeform", semantic_scorer=SelectiveScorer(), min_semantic_score=0.92)
     assert service.answer("Leave policy?", items).status == "answered"
     assert generator.calls == 2
 
@@ -119,7 +119,7 @@ def test_semantic_citation_repair_occurs_once_using_other_authoritative_evidence
 def test_unsafe_semantic_match_does_not_trigger_repair(unsafe):
     items = evidence("Employees receive 24 annual leave days.")
     generator = Generator(unsafe, [[items[0].chunk_id]])
-    service = GroundedGenerationService(generator, semantic_scorer=FixedScorer(), min_semantic_score=0.92)
+    service = GroundedGenerationService(generator, generation_mode="freeform", semantic_scorer=FixedScorer(), min_semantic_score=0.92)
     assert service.answer("Leave policy?", items).status == "refused"
     assert generator.calls == 1
 
@@ -157,7 +157,7 @@ def test_obsolete_evidence_never_reaches_semantic_scorer():
     scorer = Recorder()
     items = [RetrievalResult(rank=1, score=1, chunk_id=c.chunk_id, chunk=c) for c in (chunks[1], chunks[3])]
     generator = Generator("Staff obtain annual vacation.", [[chunks[1].chunk_id]])
-    service = GroundedGenerationService(generator, authority_chunks=chunks, semantic_scorer=scorer, min_semantic_score=0.92)
+    service = GroundedGenerationService(generator, generation_mode="freeform", authority_chunks=chunks, semantic_scorer=scorer, min_semantic_score=0.92)
     assert service.answer("Current leave policy?", items).status == "refused"
     assert generator.calls == 1
     assert scorer.seen and not any("receive annual leave" in text for text in scorer.seen)
@@ -170,7 +170,7 @@ def test_unresolved_authority_conflict_prevents_semantic_and_generation_calls():
               for i, version, date in [(1, 2, "2024-01-01"), (2, 1, "2025-01-01")]]
     items = [RetrievalResult(rank=1, score=1, chunk_id=c.chunk_id, chunk=c) for c in chunks]
     generator, scorer = Generator("Synthetic rule.", [[chunks[0].chunk_id]]), FixedScorer()
-    service = GroundedGenerationService(generator, authority_chunks=chunks, semantic_scorer=scorer, min_semantic_score=0.92)
+    service = GroundedGenerationService(generator, generation_mode="freeform", authority_chunks=chunks, semantic_scorer=scorer, min_semantic_score=0.92)
     assert service.answer("Current policy?", items).status == "conflict"
     assert generator.calls == scorer.calls == 0
 
@@ -254,7 +254,7 @@ def test_api_ingestion_preserves_atomic_semantic_scorer(tmp_path):
     service = RagService(settings,
         ingestion_runner=lambda paths: [IngestedDocument(source_filename="synthetic.pdf", source_path="synthetic.pdf", chunk_count=1, chunks=[items[0].chunk])],
         index_builder=lambda chunks: RetrievalState(Retriever(), 1, semantic_scorer=scorer),
-        generation_service=GroundedGenerationService(generator, min_semantic_score=0.92))
+        generation_service=GroundedGenerationService(generator, generation_mode="freeform", min_semantic_score=0.92))
     service.ingest(["synthetic.pdf"])
     assert service._state.semantic_scorer is scorer
     assert service.query("Leave policy?").status == "answered"
@@ -274,7 +274,7 @@ def test_environment_semantic_option_is_explicit_and_validated(monkeypatch):
 @pytest.mark.parametrize("threshold", [0, -1, 1.1, float("nan")])
 def test_invalid_threshold_rejected(threshold):
     with pytest.raises(ValueError):
-        GroundedGenerationService(None, min_semantic_score=threshold)
+        GroundedGenerationService(None, generation_mode="freeform", min_semantic_score=threshold)
 
 
 def test_filtered_generation_diagnostic_uses_semantic_service_decision():
@@ -284,7 +284,7 @@ def test_filtered_generation_diagnostic_uses_semantic_service_decision():
             return items
     cases = [BenchmarkCase(id="SYN-semantic", category="factual", question="Synthetic question", required_chunk_ids=[items[0].chunk_id])]
     generator = Generator("Staff obtain annual vacation.", [[items[0].chunk_id]])
-    [record] = diagnose_cases(cases, [i.chunk for i in items], Retriever(), generator=generator,
+    [record] = diagnose_cases(cases, [i.chunk for i in items], Retriever(), generation_mode="freeform", generator=generator,
                              semantic_scorer=FixedScorer(), min_semantic_score=0.92)
     assert record["actual_status"] == "answered"
     assert record["generations"][0]["claims"][0]["cited"]["support_path"] == "semantic"

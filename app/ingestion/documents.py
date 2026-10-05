@@ -152,7 +152,7 @@ def build_hybrid_chunker(
     Purpose: produce structure-aware RAG chunks without implementing retrieval.
     """
     from docling.chunking import HybridChunker
-    from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
+    from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer  # pyright: ignore[reportPrivateImportUsage]
 
     tokenizer = HuggingFaceTokenizer.from_pretrained(
         model_name=tokenizer_model,

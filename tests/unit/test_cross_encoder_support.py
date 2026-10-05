@@ -83,7 +83,7 @@ def test_fallback_has_no_default_and_production_configuration_is_unchanged():
     result = assess_cross_encoder_support("Staff obtain annual vacation.", [items[0].chunk_id], items,
         question="Current policy?", scorer=CrossEncoderSupportScorer(model))
     assert not result.supported and model.calls == 0
-    service = GroundedGenerationService(None)
+    service = GroundedGenerationService(None, generation_mode="freeform")
     assert service.min_token_overlap == .65
     assert service.semantic_scorer is None and service.min_semantic_score is None
 

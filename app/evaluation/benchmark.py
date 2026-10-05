@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from app.evaluation.ragas_eval import RagasEvaluationRecord
 from app.generation.grounding import answer_is_supported
 from app.generation.models import AnswerStatus, GroundedAnswer
+from app.generation.service import GenerationDiagnostics, GroundedGenerationService
 from app.ingestion import DocumentChunk
 from app.retrieval.models import RetrievalResult
 
@@ -216,12 +217,12 @@ def evaluate_retrieval(
             for k in ks
         }
         reciprocal_rank = next(
-            (1.0 / rank for rank, chunk_id in enumerate(retrieved_ids, start=1) if chunk_id in relevant),
+            (1.0 / rank for rank, chunk_id in enumerate(retrieved_ids[:5], start=1) if chunk_id in relevant),
             0.0,
         )
         failure = None
         if case.answerable:
-            failure = classify_retrieval_failure(case, retrieved_ids, k=max_k)
+            failure = classify_retrieval_failure(case, retrieved_ids, k=min(5, max_k))
 
         case_results.append(
             {
@@ -232,6 +233,7 @@ def evaluate_retrieval(
                 "hits": hit_values if case.answerable else {},
                 "full_evidence": full_values if case.answerable and required else {},
                 "reciprocal_rank": reciprocal_rank if case.answerable else None,
+                "reciprocal_rank_deep": next((1 / rank for rank, chunk_id in enumerate(retrieved_ids, 1) if chunk_id in relevant), 0.0) if case.answerable else None,
                 "latency_seconds": elapsed,
                 "failure_type": failure,
                 "error_type": error_type,
@@ -262,6 +264,8 @@ def evaluate_retrieval(
         "answerable_denominator": len(answerable),
         "full_evidence_denominator": len(required_cases),
     }
+    if max_k > 5:
+        metrics[f"mrr@{max_k}"] = _mean([result["reciprocal_rank_deep"] for result in answerable])
     return {
         "configuration": name,
         "metrics": metrics,
@@ -296,8 +300,12 @@ def evaluate_pipeline(
         retrieval_latency = time.perf_counter() - retrieval_started
 
         generation_started = time.perf_counter()
+        trace = GenerationDiagnostics()
         try:
-            answer = generation_service.answer(case.question, evidence)
+            if isinstance(generation_service, GroundedGenerationService):
+                answer = generation_service.answer(case.question, evidence, diagnostics=trace)
+            else:
+                answer = generation_service.answer(case.question, evidence)
             generation_error = None
         except Exception as exc:
             answer = GroundedAnswer(status="refused", answer=None, citations=[], reason="generation_error")
@@ -316,6 +324,8 @@ def evaluate_pipeline(
             generation_error=generation_error,
             top_k=top_k,
         )
+        result["evidence_selection_seconds"] = trace.evidence_selection_seconds
+        result["evidence_selected_count"] = trace.evidence_selected_count
         case_results.append(result)
         ragas_records.append(
             RagasEvaluationRecord(
@@ -335,6 +345,8 @@ def evaluate_pipeline(
         "categories": _pipeline_categories(case_results),
         "failures": _failure_counts(case_results),
         "latency": {
+            "evidence_selection_mean_seconds": _mean([r["evidence_selection_seconds"] for r in case_results]),
+            "evidence_selection_p95_seconds": _percentile([r["evidence_selection_seconds"] for r in case_results], .95),
             "retrieval_mean_seconds": _mean([r["retrieval_latency_seconds"] for r in case_results]),
             "retrieval_p95_seconds": _percentile(
                 [r["retrieval_latency_seconds"] for r in case_results], 0.95

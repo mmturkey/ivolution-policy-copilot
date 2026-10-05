@@ -17,7 +17,7 @@ def test_diagnostics_allowlist_does_not_expose_content_paths_or_model_reason():
     class Generator:
         def generate(self, prompt):
             return json.dumps({"status": "answered", "answer": chunk.text, "citation_chunk_ids": [chunk.chunk_id], "reason": "SYNTHETIC-PRIVATE-MODEL-REASON"})
-    [record] = diagnose_cases([case], [chunk], BM25Retriever([chunk]), generator=Generator())
+    [record] = diagnose_cases([case], [chunk], BM25Retriever([chunk]), generation_mode="freeform", generator=Generator())
     output = json.dumps(record)
     assert "SYNTHETIC-PRIVATE" not in output
     assert chunk.text not in output
@@ -30,7 +30,7 @@ def test_diagnostics_allowlist_does_not_expose_content_paths_or_model_reason():
 def test_authority_diagnostics_do_not_require_generation():
     chunk = DocumentChunk(chunk_id="synthetic-0002", text="Employees receive annual leave.", source_filename="synthetic.pdf", source_path="synthetic.pdf")
     case = BenchmarkCase(id="SYN002", category="factual", question="Annual leave?", required_chunk_ids=[chunk.chunk_id])
-    [record] = diagnose_cases([case], [chunk], BM25Retriever([chunk]))
+    [record] = diagnose_cases([case], [chunk], BM25Retriever([chunk]), generation_mode="freeform")
     assert "generation_calls" not in record
     assert record["selected_chunk_ids"] == [chunk.chunk_id]
 
@@ -48,7 +48,7 @@ def test_authority_diagnostic_reports_filtered_post_authority_evidence():
             from app.retrieval.models import RetrievalResult
             return [RetrievalResult(rank=index, score=1, chunk_id=chunk.chunk_id, chunk=chunk) for index, chunk in enumerate([chunks[1], chunks[3]], 1)]
     case = BenchmarkCase(id="SYN003", category="versioned", question="Current leave days?", required_chunk_ids=[chunks[1].chunk_id])
-    [record] = diagnose_cases([case], chunks, ContentRetriever())
+    [record] = diagnose_cases([case], chunks, ContentRetriever(), generation_mode="freeform")
     assert record["retrieved_count"] == 2
     assert record["authority_status"] == "selected"
     assert record["authority_reason"] == "filename_supersession"
@@ -148,7 +148,7 @@ def test_filter_excludes_unselected_generation_and_refusal_has_no_claims():
             self.calls += 1
             return json.dumps({"status": "refused", "answer": None, "citation_chunk_ids": [], "reason": "SYNTHETIC-SECRET-REASON"})
     retriever, generator = Retriever(), Generator()
-    [record] = diagnose_cases(cases, [item.chunk], retriever, generator=generator, case_ids=["SYN2"])
+    [record] = diagnose_cases(cases, [item.chunk], retriever, generation_mode="freeform", generator=generator, case_ids=["SYN2"])
     assert record["case_id"] == "SYN2"
     assert retriever.calls == generator.calls == 1
     assert record["actual_status"] == "refused"
@@ -168,7 +168,7 @@ def test_initial_and_repair_claims_report_citation_support_separately():
             self.calls += 1
             return json.dumps({"status": "answered", "answer": "Unused leave carryover is limited to 5 days.", "citation_chunk_ids": [items[0 if self.calls == 1 else 1].chunk_id]})
     case = BenchmarkCase(id="SYN4", category="factual", question="Carryover?", required_chunk_ids=[items[1].chunk_id])
-    [record] = diagnose_cases([case], [item.chunk for item in items], Retriever(), generator=Generator())
+    [record] = diagnose_cases([case], [item.chunk for item in items], Retriever(), generation_mode="freeform", generator=Generator())
     assert record["generation_calls"] == 2
     first, second = record["generations"]
     claim = first["claims"][0]

@@ -15,14 +15,17 @@ if str(PROJECT_ROOT) not in sys.path:
 from app.evaluation import load_benchmark_jsonl, load_document_chunks_jsonl
 from app.generation.grounding import GenerationValidationError, assess_grounding, diagnose_claim_grounding, parse_model_generation
 from app.generation.service import GenerationDiagnostics, GroundedGenerationService
+from app.generation.extractive import construct_extractive_answer, select_evidence_ids
+from app.generation.models import ModelGeneration
 from app.generation.semantic import EmbeddingSemanticScorer
 from app.retrieval.dense import SentenceTransformerEmbeddingModel
-from scripts.evaluate_benchmark import _build_ollama_generator, _build_retrievers
+from scripts.evaluate_benchmark import _build_evidence_selector, _build_ollama_generator, _build_retrievers
 
 
 class ObservedGenerator:
-    def __init__(self, generator):
+    def __init__(self, generator, *, generation_mode="extractive", selection=None):
         self.generator = generator
+        self.generation_mode, self.selection = generation_mode, selection
         self.outputs = []
         self.calls = 0
 
@@ -30,7 +33,13 @@ class ObservedGenerator:
         self.calls += 1
         raw = self.generator.generate(prompt)
         try:
-            self.outputs.append(parse_model_generation(raw))
+            if self.generation_mode == "extractive":
+                pack = self.selection.pack
+                answer = construct_extractive_answer(select_evidence_ids(raw, pack.units), pack.evidence)
+                self.outputs.append(ModelGeneration(status=answer.status, answer=answer.answer,
+                    citation_chunk_ids=[citation.chunk_id for citation in answer.citations]))
+            else:
+                self.outputs.append(parse_model_generation(raw))
         except GenerationValidationError:
             pass
         return raw
@@ -45,10 +54,25 @@ def select_cases(cases, case_ids=None):
     return [case for case in cases if case.id in requested]
 
 
-def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_ids=None, semantic_scorer=None, min_semantic_score=None):
+class ObservedSelector:
+    def __init__(self, selector):
+        self.selector, self.pack = selector, None
+
+    def select(self, question, evidence):
+        self.pack = self.selector.select(question, evidence)
+        return self.pack
+
+    def selection_is_relevant(self, question, selected, pack):
+        return self.selector.selection_is_relevant(question, selected, pack)
+
+
+def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_ids=None, semantic_scorer=None, min_semantic_score=None, evidence_selector=None, generation_mode="extractive"):
     cases = select_cases(cases, case_ids)
-    observer = ObservedGenerator(generator) if generator else None
-    service = GroundedGenerationService(observer, authority_chunks=chunks, semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score)
+    selection = ObservedSelector(evidence_selector) if evidence_selector else None
+    observer = ObservedGenerator(generator, generation_mode=generation_mode, selection=selection) if generator else None
+    if generation_mode == "extractive":
+        semantic_scorer, min_semantic_score = None, None
+    service = GroundedGenerationService(observer, authority_chunks=chunks, semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score, evidence_selector=selection, generation_mode=generation_mode)
     for case in cases:
         started = time.perf_counter()
         evidence = retriever.search(case.question, top_k=top_k)
@@ -62,13 +86,16 @@ def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_id
             "conflict_chunk_ids": list(authority.conflict_ids),
         }
         if observer:
+            if selection:
+                selection.pack = None
             observer.outputs.clear()
             observer.calls = 0
             trace = GenerationDiagnostics()
             answer = service.answer(case.question, evidence, diagnostics=trace)
+            selected_evidence = selection.pack.evidence if selection and selection.pack else authority.evidence
             first = observer.outputs[0] if observer.outputs else None
             assessment = assess_grounding(
-                first.answer or "", first.citation_chunk_ids, authority.evidence,
+                first.answer or "", first.citation_chunk_ids, selected_evidence,
                 min_token_overlap=service.min_token_overlap,
                 semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score,
             ) if first and first.status == "answered" else None
@@ -88,12 +115,12 @@ def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_id
             record["generations"] = []
             for generation_index, generation in enumerate(observer.outputs, 1):
                 generation_assessment = assess_grounding(
-                    generation.answer or "", generation.citation_chunk_ids, authority.evidence,
+                    generation.answer or "", generation.citation_chunk_ids, selected_evidence,
                     min_token_overlap=service.min_token_overlap,
                     semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score,
                 ) if generation.status == "answered" else None
                 claims = diagnose_claim_grounding(
-                    generation.answer or "", generation.citation_chunk_ids, authority.evidence,
+                    generation.answer or "", generation.citation_chunk_ids, selected_evidence,
                     min_token_overlap=service.min_token_overlap,
                     semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score,
                 ) if generation.status == "answered" else ()
@@ -119,7 +146,9 @@ def parse_args(argv=None):
     parser.add_argument("--chunks-file", type=Path, required=True)
     parser.add_argument("--case-id", action="append", help="Diagnose only this case ID; repeat to select more cases.")
     parser.add_argument("--check", choices=("authority", "generation"), default="authority")
-    parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument("--top-k", type=int, default=12)
+    parser.add_argument("--evidence-statements", type=int, default=6)
+    parser.add_argument("--generation-mode", choices=("extractive", "freeform"), default="extractive")
     parser.add_argument("--retrieval-config", choices=("bm25", "dense", "rrf", "rrf_rerank"), default="rrf_rerank")
     parser.add_argument("--retrieval-depth", type=int, default=20)
     parser.add_argument("--rrf-k", type=int, default=60)
@@ -141,13 +170,16 @@ def main():
             raise ValueError("Invalid semantic threshold.")
         cases = select_cases(load_benchmark_jsonl(args.benchmark), args.case_id)
         chunks = load_document_chunks_jsonl(args.chunks_file)
-        embedding_model = SentenceTransformerEmbeddingModel(args.dense_model) if args.semantic_threshold is not None and args.check == "generation" else None
+        embedding_model = SentenceTransformerEmbeddingModel(args.dense_model) if args.semantic_threshold is not None and args.check == "generation" and args.generation_mode == "freeform" else None
         retriever = _build_retrievers(chunks, {args.retrieval_config}, args, embedding_model=embedding_model)[args.retrieval_config]
         generator = _build_ollama_generator(args) if args.check == "generation" else None
+        selector = _build_evidence_selector(retriever, args) if generator is not None else None
         for record in diagnose_cases(
             cases, chunks, retriever, generator=generator, top_k=args.top_k,
             semantic_scorer=EmbeddingSemanticScorer(embedding_model) if embedding_model is not None else None,
             min_semantic_score=args.semantic_threshold,
+            evidence_selector=selector,
+            generation_mode=args.generation_mode,
         ):
             print(json.dumps(record, ensure_ascii=True))
     except Exception as exc:

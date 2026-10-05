@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-from app.generation.models import ModelGeneration
+from app.generation.models import EvidenceSelectionGeneration, GenerationMode, ModelGeneration
 
 
 class GenerationError(RuntimeError):
@@ -30,15 +30,18 @@ class OllamaConfig:
 
 
 class OllamaGenerator:
-    def __init__(self, config: OllamaConfig | None = None) -> None:
+    def __init__(self, config: OllamaConfig | None = None, *, generation_mode: GenerationMode = "extractive") -> None:
+        if generation_mode not in {"extractive", "freeform"}:
+            raise ValueError("Invalid generation mode.")
         self.config = config or OllamaConfig.from_env()
+        self.output_schema = EvidenceSelectionGeneration if generation_mode == "extractive" else ModelGeneration
 
     def generate(self, prompt: str) -> str:
         payload = {
             "model": self.config.model,
             "prompt": prompt,
             "stream": False,
-            "format": ModelGeneration.model_json_schema(),
+            "format": self.output_schema.model_json_schema(),
             "options": {"temperature": 0},
         }
         request = urllib.request.Request(

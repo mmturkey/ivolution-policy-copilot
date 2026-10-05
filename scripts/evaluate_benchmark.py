@@ -29,6 +29,7 @@ from app.evaluation import (
 )
 from app.generation import GroundedGenerationService, OllamaConfig, OllamaGenerator
 from app.generation.semantic import EmbeddingSemanticScorer
+from app.generation.evidence import StatementEvidenceSelector, selector_for_retriever
 from app.generation.synthetic import build_generation_corpus
 from app.ingestion import build_docling_pdf_converter, build_hybrid_chunker, ingest_pdfs
 from app.retrieval import (
@@ -86,6 +87,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Retriever used for the measured full pipeline.",
     )
     parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument("--generation-depth", type=int, default=12)
+    parser.add_argument("--evidence-statements", type=int, default=6)
+    parser.add_argument("--generation-mode", choices=("extractive", "freeform"), default="extractive",
+                        help="ID-only extraction (default), or experimental free-form generation.")
     parser.add_argument("--retrieval-depth", type=int, default=20)
     parser.add_argument("--rrf-k", type=int, default=60)
     parser.add_argument("--dense-model", default="sentence-transformers/all-MiniLM-L6-v2")
@@ -129,8 +134,10 @@ def main() -> None:
 def run(args: argparse.Namespace) -> dict:
     if args.top_k < 5:
         raise ValueError("top-k must be at least 5 so Hit@1/3/5 remain comparable.")
-    if args.retrieval_depth < args.top_k:
-        raise ValueError("retrieval-depth must be at least top-k.")
+    if args.retrieval_depth < max(args.top_k, 10):
+        raise ValueError("retrieval-depth must cover top-k and the top-10 evaluation.")
+    if args.generation_depth <= 0 or args.generation_depth > args.retrieval_depth or not 1 <= args.evidence_statements <= 8:
+        raise ValueError("Invalid generation evidence limits.")
     if args.ragas_limit <= 0:
         raise ValueError("ragas-limit must be positive.")
 
@@ -146,6 +153,8 @@ def run(args: argparse.Namespace) -> dict:
     threshold = getattr(args, "semantic_threshold", None)
     if threshold is not None and not 0 < threshold <= 1:
         raise ValueError("Invalid semantic threshold.")
+    if args.generation_mode == "extractive":
+        threshold = None
     embedding_model = SentenceTransformerEmbeddingModel(args.dense_model) if threshold is not None and mode in {"full", "both"} else None
     retrievers = _build_retrievers(chunks, needed, args, embedding_model=embedding_model)
     index_build_seconds = round(time.perf_counter() - build_started, 4)
@@ -161,24 +170,28 @@ def run(args: argparse.Namespace) -> dict:
 
     if mode in {"retrieval", "both"}:
         payload["retrieval"] = [
-            evaluate_retrieval(name, retrievers[name], cases, top_ks=(1, 3, 5))
+            evaluate_retrieval(name, retrievers[name], cases, top_ks=(1, 3, 5, 10))
             for name in requested
         ]
 
     if mode in {"full", "both"}:
+        pipeline_retriever = retrievers[args.pipeline_config]
+        selector = _build_evidence_selector(retrievers.get("rrf_rerank", pipeline_retriever), args)
         service = GroundedGenerationService(
             _build_ollama_generator(args), authority_chunks=chunks,
             semantic_scorer=EmbeddingSemanticScorer(embedding_model) if embedding_model is not None else None,
             min_semantic_score=threshold,
+            evidence_selector=selector,
+            generation_mode=args.generation_mode,
         )
-        pipeline_retriever = retrievers[args.pipeline_config]
-        warm_up_pipeline(pipeline_retriever, service, cases, top_k=args.top_k)
+        generation_depth = max(args.top_k, args.generation_depth)
+        warm_up_pipeline(pipeline_retriever, service, cases, top_k=generation_depth)
         pipeline = evaluate_pipeline(
             args.pipeline_config,
             pipeline_retriever,
             service,
             cases,
-            top_k=args.top_k,
+            top_k=generation_depth,
         )
         payload["pipeline"] = pipeline.report
         if args.run_ragas:
@@ -273,7 +286,15 @@ def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace, *, emb
 
 
 def _build_ollama_generator(args: argparse.Namespace) -> OllamaGenerator:
-    return OllamaGenerator(_ollama_config(args))
+    return OllamaGenerator(_ollama_config(args), generation_mode=args.generation_mode)
+
+
+def _build_evidence_selector(retriever, args):
+    if hasattr(retriever, "reranker"):
+        return selector_for_retriever(retriever, max_statements=args.evidence_statements)
+    # A non-reranked baseline owns no cross-encoder; create its single selector model.
+    return StatementEvidenceSelector(SentenceTransformersCrossEncoderModel(args.cross_encoder_model),
+                                     max_statements=args.evidence_statements)
 
 
 def _ollama_config(args: argparse.Namespace) -> OllamaConfig:

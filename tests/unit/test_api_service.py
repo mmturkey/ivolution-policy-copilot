@@ -391,7 +391,7 @@ def test_hallucinated_citation_is_refused_before_streaming(tmp_path):
     service = _real_service(
         tmp_path,
         retriever=StaticRetriever([result]),
-        generation_service=GroundedGenerationService(StaticGenerator(raw)),
+        generation_service=GroundedGenerationService(StaticGenerator(raw), generation_mode="freeform"),
     )
     _prepare_source(tmp_path)
     service.ingest(["synthetic.pdf"])
@@ -506,6 +506,35 @@ def _client(tmp_path, service=None, *, raise_server_exceptions=True):
     settings = _settings(tmp_path)
     app = create_app(settings=settings, rag_service=service or FakeService())
     return TestClient(app, raise_server_exceptions=raise_server_exceptions)
+
+
+def test_extractive_result_preserves_json_and_sse_contracts(tmp_path):
+    from app.evaluation.extractive_generation import FixedOrderScorer
+    from app.generation.evidence import StatementEvidenceSelector
+    from app.api.schemas import QueryResponse
+    item = _chunk(tmp_path)
+    generator = StaticGenerator('{"status":"answered","evidence_ids":["E1"]}')
+    service = GroundedGenerationService(generator,
+        evidence_selector=StatementEvidenceSelector(FixedOrderScorer()))
+    answer = service.answer("How many annual leave days?", [RetrievalResult(rank=1, score=1, chunk_id=item.chunk_id, chunk=item)])
+    assert answer.status == "answered"
+    payload = QueryResponse.model_validate(answer.model_dump()).model_dump()
+    assert set(payload) == {"status", "answer", "citations", "reason"}
+    assert payload["citations"][0]["chunk_id"] == item.chunk_id
+    response = _authorized(_client(tmp_path, FakeService(answer)), "/query", {"question": "Annual leave?"})
+    events = _events(response.text)
+    assert events[0] == ("status", {"status": "answered"})
+    assert "".join(data["text"] for name, data in events if name == "answer_delta") == item.text
+    assert [data["chunk_id"] for name, data in events if name == "citation"] == [item.chunk_id]
+    assert events[-1][0] == "complete" and '"E1"' not in response.text
+
+
+def test_api_defaults_match_extractive_service_and_ollama_schema(tmp_path):
+    from app.generation.models import EvidenceSelectionGeneration
+    settings = _settings(tmp_path)
+    service = RagService(settings)
+    assert settings.generation_mode == service._generation_service.generation_mode == "extractive"
+    assert service._generation_service.generator.output_schema is EvidenceSelectionGeneration
 
 
 def _authorized(client, path, payload):

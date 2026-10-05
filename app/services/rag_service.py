@@ -15,6 +15,7 @@ from app.generation.models import GroundedAnswer
 from app.generation.ollama import OllamaConfig, OllamaGenerator
 from app.generation.service import GroundedGenerationService
 from app.generation.semantic import EmbeddingSemanticScorer, SemanticSupportScorer
+from app.generation.evidence import StatementEvidenceSelector, selector_for_retriever
 from app.ingestion import (
     DocumentChunk,
     IngestedDocument,
@@ -85,6 +86,7 @@ class RetrievalState:
     chunk_count: int
     authority_catalog: DocumentAuthorityCatalog | None = None
     semantic_scorer: SemanticSupportScorer | None = None
+    evidence_selector: StatementEvidenceSelector | None = None
 
 
 MODEL_FAILURE_REASONS = {
@@ -105,6 +107,11 @@ PUBLIC_REASONS = {
     "supported",
     "unsupported_answer",
     "unresolved_conflict",
+    "invalid_evidence_selection",
+    "irrelevant_evidence_selection",
+    "evidence_selection_required",
+    "evidence_selection_failed",
+    "generation_failed",
 }
 
 
@@ -150,9 +157,11 @@ class RagService:
                     base_url=settings.ollama_base_url,
                     model=settings.ollama_model,
                     timeout_seconds=settings.ollama_timeout_seconds,
-                )
+                ),
+                generation_mode=settings.generation_mode,
             ),
             min_semantic_score=settings.semantic_threshold,
+            generation_mode=settings.generation_mode,
         )
         self._health_checker = health_checker or OllamaHealthChecker(settings)
         self._state: RetrievalState | None = None
@@ -173,6 +182,7 @@ class RagService:
                     chunk_count=replacement.chunk_count,
                     authority_catalog=DocumentAuthorityCatalog(chunks),
                     semantic_scorer=replacement.semantic_scorer,
+                    evidence_selector=replacement.evidence_selector,
                 )
             except RagServiceError:
                 raise
@@ -198,11 +208,13 @@ class RagService:
         if state is None:
             raise RetrievalNotReadyError()
 
-        evidence = state.retriever.search(normalized, top_k=self.settings.rerank_top_k)
+        depth = self.settings.generation_candidate_depth if state.evidence_selector else self.settings.rerank_top_k
+        evidence = state.retriever.search(normalized, top_k=depth)
         if state.authority_catalog is not None and isinstance(self._generation_service, GroundedGenerationService):
             answer = self._generation_service.answer(
                 normalized, evidence, authority_catalog=state.authority_catalog,
                 semantic_scorer=state.semantic_scorer,
+                evidence_selector=state.evidence_selector,
             )
         else:
             answer = self._generation_service.answer(normalized, evidence)
@@ -281,6 +293,7 @@ class RagService:
         return RetrievalState(
             retriever=retriever, chunk_count=len(chunks),
             semantic_scorer=EmbeddingSemanticScorer(dense.embedding_model),
+            evidence_selector=selector_for_retriever(retriever, max_statements=self.settings.evidence_max_statements),
         )
 
 

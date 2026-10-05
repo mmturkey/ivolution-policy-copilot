@@ -40,7 +40,7 @@ def run(initial, repaired, items, *, initial_ids=None, repaired_ids=None, chunks
     ids = [item.chunk_id for item in items]
     generator = Generator([output(initial, ids if initial_ids is None else initial_ids),
                            output(repaired, ids if repaired_ids is None else repaired_ids)])
-    service = GroundedGenerationService(generator, authority_chunks=chunks or [item.chunk for item in items])
+    service = GroundedGenerationService(generator, generation_mode="freeform", authority_chunks=chunks or [item.chunk for item in items])
     trace = GenerationDiagnostics()
     result = service.answer("Synthetic current policy?", items, diagnostics=trace)
     assert service.min_token_overlap == 0.65 and service.min_semantic_score is None
@@ -128,7 +128,7 @@ def test_historical_authority_can_still_repair_the_applicable_old_version():
     items = [RetrievalResult(rank=1, score=1, chunk_id=c.chunk_id, chunk=c) for c in (old[1], active[1])]
     generator = Generator([output("Staff obtain yearly leave.", [old[1].chunk_id]), output(old[1].text, [old[1].chunk_id])])
     trace = GenerationDiagnostics()
-    result = GroundedGenerationService(generator, authority_chunks=old+active).answer("Leave policy in 2024?", items, diagnostics=trace)
+    result = GroundedGenerationService(generator, generation_mode="freeform", authority_chunks=old+active).answer("Leave policy in 2024?", items, diagnostics=trace)
     assert result.status == "answered" and trace.repair_type == "rewrite"
     assert result.citations[0].chunk_id == old[1].chunk_id
 
@@ -212,7 +212,7 @@ def test_failed_retry_stops_at_two_and_trace_never_exposes_errors(repair_output)
     items = evidence("Employees receive annual leave.")
     generator = Generator([output("Staff obtain yearly leave.", [items[0].chunk_id]), repair_output])
     trace = GenerationDiagnostics()
-    result = GroundedGenerationService(generator).answer("Synthetic policy?", items, diagnostics=trace)
+    result = GroundedGenerationService(generator, generation_mode="freeform").answer("Synthetic policy?", items, diagnostics=trace)
     assert result.status == "refused" and trace.generation_calls == 2
     assert "SYNTHETIC-SECRET" not in json.dumps(asdict(trace))
 
@@ -221,7 +221,7 @@ def test_explicit_model_refusal_never_retries():
     items = evidence("Employees receive annual leave.")
     generator = Generator([output(None, [], status="refused")])
     trace = GenerationDiagnostics()
-    result = GroundedGenerationService(generator).answer("Synthetic policy?", items, diagnostics=trace)
+    result = GroundedGenerationService(generator, generation_mode="freeform").answer("Synthetic policy?", items, diagnostics=trace)
     assert result.status == "refused" and not trace.repair_attempted and trace.generation_calls == 1
 
 
@@ -234,7 +234,7 @@ def test_privacy_safe_diagnostic_records_rewrite_initial_and_final_reasons():
             return items
     case = BenchmarkCase(id="SYN-rewrite", category="factual", question="SYNTHETIC-SECRET-QUESTION", required_chunk_ids=[items[0].chunk_id])
     generator = Generator([output("Staff obtain yearly leave.", [items[0].chunk_id]), output(items[0].chunk.text, [items[0].chunk_id])])
-    [record] = diagnose_cases([case], [items[0].chunk], Retriever(), generator=generator)
+    [record] = diagnose_cases([case], [items[0].chunk], Retriever(), generation_mode="freeform", generator=generator)
     assert record["repair_attempted"] and record["repair_type"] == "rewrite"
     assert record["initial_grounding_reason"] == "insufficient_claim_support"
     assert record["final_grounding_reason"] == "supported" and record["generation_calls"] == 2
@@ -243,4 +243,8 @@ def test_privacy_safe_diagnostic_records_rewrite_initial_and_final_reasons():
     dumped = json.dumps(record)
     for secret in ("SYNTHETIC-SECRET", "Staff obtain yearly leave", items[0].chunk.text):
         assert secret not in dumped
-    assert set(asdict(GenerationDiagnostics())) == {"repair_attempted", "repair_type", "repair_eligibility_reason", "initial_grounding_reason", "final_grounding_reason", "generation_calls"}
+    assert set(asdict(GenerationDiagnostics())) == {
+        "repair_attempted", "repair_type", "repair_eligibility_reason", "initial_grounding_reason",
+        "final_grounding_reason", "generation_calls", "evidence_selection_seconds", "evidence_candidate_count",
+        "evidence_selected_count", "evidence_excluded_count", "selected_chunk_ids",
+    }
