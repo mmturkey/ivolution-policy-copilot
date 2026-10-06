@@ -41,6 +41,12 @@ from app.retrieval import (
     SentenceTransformerEmbeddingModel,
     SentenceTransformersCrossEncoderModel,
 )
+from app.retrieval.boilerplate import mark_boilerplate, retrieval_index_chunks
+from app.evaluation.manual_boilerplate import ReviewError, apply_review, load_review, review_counts
+from app.retrieval.candidate_filter import CandidateFilteringRetriever, candidate_filter_counts
+from app.retrieval.neighbors import add_neighbor_arguments, neighbor_expander_from_args
+from app.generation.authority import DocumentAuthorityCatalog
+from app.evaluation.neighbors import diagnose_neighbor_cases
 
 
 CONFIGURATIONS = ("bm25", "dense", "rrf", "rrf_rerank")
@@ -93,6 +99,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         help="ID-only extraction (default), or experimental free-form generation.")
     parser.add_argument("--retrieval-depth", type=int, default=20)
     parser.add_argument("--rrf-k", type=int, default=60)
+    filtering = parser.add_mutually_exclusive_group()
+    filtering.add_argument("--filter-boilerplate", action="store_true",
+                        help="Opt-in footer candidate filtering with refill; keep the indexed corpus intact by default.")
+    filtering.add_argument("--manual-boilerplate-review", type=Path,
+                           help="Retrieval-only evaluation using complete local REMOVE/KEEP decisions.")
+    parser.add_argument("--boilerplate-filter-stage", choices=("post-retrieval", "pre-index"),
+                        default="post-retrieval", help="Filter candidates by default; pre-index is comparison-only.")
     parser.add_argument("--dense-model", default="sentence-transformers/all-MiniLM-L6-v2")
     parser.add_argument("--semantic-threshold", type=float, default=None,
                         help="Opt-in local cosine grounding cutoff in (0, 1]; not entailment.")
@@ -112,6 +125,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         type=Path,
         help="Explicitly write aggregate-only Markdown, for example docs/EVALUATION_RESULTS.md.",
     )
+    add_neighbor_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -119,6 +133,9 @@ def main() -> None:
     args = parse_args()
     try:
         summary = run(args)
+    except ReviewError as exc:
+        print(json.dumps({"status": "failed", "reason": exc.reason, **exc.counts}), file=sys.stderr)
+        raise SystemExit(1) from None
     except Exception as exc:
         print(
             json.dumps(
@@ -141,9 +158,23 @@ def run(args: argparse.Namespace) -> dict:
     if args.ragas_limit <= 0:
         raise ValueError("ragas-limit must be positive.")
 
-    cases = load_benchmark_jsonl(args.benchmark)
-    chunks = _load_chunks(args)
     mode = "retrieval" if args.skip_generation else args.mode
+    manual_counts = {}
+    if args.manual_boilerplate_review and (mode != "retrieval" or not args.chunks_file):
+        raise ValueError("Manual review requires retrieval-only mode and pre-ingested chunks.")
+    review = load_review(args.manual_boilerplate_review) if args.manual_boilerplate_review else None
+    chunks = _load_chunks(args)
+    if review is not None:
+        index_chunks = apply_review(chunks, review)
+        manual_counts = review_counts(review)
+    else:
+        index_chunks = mark_boilerplate(chunks) if args.filter_boilerplate else chunks
+    excluded_ids = {chunk.chunk_id for chunk in index_chunks if chunk.metadata.get("retrieval_excluded") is True}
+    filtering_enabled = args.filter_boilerplate or review is not None
+    post_filter = filtering_enabled and args.boilerplate_filter_stage == "post-retrieval"
+    neighbor_expander = neighbor_expander_from_args(index_chunks, args, excluded_chunk_ids=excluded_ids)
+    index_chunks = chunks if not filtering_enabled or post_filter else retrieval_index_chunks(index_chunks)
+    cases = load_benchmark_jsonl(args.benchmark)
     requested = list(dict.fromkeys(args.retrieval_config or CONFIGURATIONS))
     needed = set(requested)
     if mode in {"full", "both"}:
@@ -156,7 +187,8 @@ def run(args: argparse.Namespace) -> dict:
     if args.generation_mode == "extractive":
         threshold = None
     embedding_model = SentenceTransformerEmbeddingModel(args.dense_model) if threshold is not None and mode in {"full", "both"} else None
-    retrievers = _build_retrievers(chunks, needed, args, embedding_model=embedding_model)
+    retrievers = _build_retrievers(index_chunks, needed, args, embedding_model=embedding_model,
+                                   excluded_chunk_ids=excluded_ids if post_filter else None)
     index_build_seconds = round(time.perf_counter() - build_started, 4)
 
     payload: dict = {
@@ -166,13 +198,22 @@ def run(args: argparse.Namespace) -> dict:
         "retrieval": [],
         "pipeline": None,
         "ragas": None,
+        "neighbor_expansion": None,
     }
 
     if mode in {"retrieval", "both"}:
-        payload["retrieval"] = [
-            evaluate_retrieval(name, retrievers[name], cases, top_ks=(1, 3, 5, 10))
-            for name in requested
-        ]
+        for name in requested:
+            before = candidate_filter_counts(retrievers[name])
+            result = evaluate_retrieval(name, retrievers[name], cases, top_ks=(1, 3, 5, 10))
+            after = candidate_filter_counts(retrievers[name])
+            result["candidate_filtering"] = {key: after[key] - before[key] for key in before}
+            payload["retrieval"].append(result)
+        if neighbor_expander is not None:
+            payload["neighbor_expansion"] = {
+                name: diagnose_neighbor_cases(cases, retrievers[name], DocumentAuthorityCatalog(chunks),
+                                              neighbor_expander, top_k=max(args.top_k, args.generation_depth))
+                for name in requested
+            }
 
     if mode in {"full", "both"}:
         pipeline_retriever = retrievers[args.pipeline_config]
@@ -183,6 +224,7 @@ def run(args: argparse.Namespace) -> dict:
             min_semantic_score=threshold,
             evidence_selector=selector,
             generation_mode=args.generation_mode,
+            neighbor_expander=neighbor_expander,
         )
         generation_depth = max(args.top_k, args.generation_depth)
         warm_up_pipeline(pipeline_retriever, service, cases, top_k=generation_depth)
@@ -222,12 +264,24 @@ def run(args: argparse.Namespace) -> dict:
 
     return {
         "status": "completed",
+        "indexing": {
+            "boilerplate_filter_enabled": args.filter_boilerplate,
+            "manual_review_enabled": args.manual_boilerplate_review is not None,
+            "filter_stage": args.boilerplate_filter_stage if filtering_enabled else "none",
+            "boilerplate_chunk_count": len(excluded_ids) if filtering_enabled else 0,
+            **manual_counts,
+            "raw_chunk_count": len(chunks),
+            "indexed_chunk_count": len(index_chunks),
+            "excluded_chunk_count": len(chunks) - len(index_chunks),
+        },
         "benchmark_cases": payload["benchmark"]["total_questions"],
         "answerable_cases": payload["benchmark"]["answerable"],
         "retrieval_metrics": {
             result["configuration"]: result["metrics"] for result in payload["retrieval"]
         },
         "pipeline_metrics": payload["pipeline"]["metrics"] if payload["pipeline"] else None,
+        "neighbor_expansion": payload["neighbor_expansion"],
+        "candidate_filter_metrics": {result["configuration"]: result["candidate_filtering"] for result in payload["retrieval"]},
         "ragas_metrics": payload["ragas"]["metrics"] if payload["ragas"] else None,
         "detailed_results_saved": True,
         "sanitized_report_written": bool(args.sanitized_report),
@@ -255,9 +309,11 @@ def _load_chunks(args: argparse.Namespace):
     return [chunk for document in documents for chunk in document.chunks]
 
 
-def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace, *, embedding_model=None) -> dict[str, object]:
+def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace, *, embedding_model=None, excluded_chunk_ids=None) -> dict[str, object]:
     retrievers: dict[str, object] = {}
     bm25 = BM25Retriever(chunks)
+    if excluded_chunk_ids is not None:
+        bm25 = CandidateFilteringRetriever(bm25, excluded_chunk_ids, max_candidates=len(chunks))
     retrievers["bm25"] = bm25
     if needed == {"bm25"}:
         return retrievers
@@ -266,6 +322,8 @@ def _build_retrievers(chunks, needed: set[str], args: argparse.Namespace, *, emb
         chunks,
         embedding_model=embedding_model or SentenceTransformerEmbeddingModel(args.dense_model),
     )
+    if excluded_chunk_ids is not None:
+        dense = CandidateFilteringRetriever(dense, excluded_chunk_ids, max_candidates=len(chunks))
     retrievers["dense"] = dense
     rrf = ReciprocalRankFusionRetriever(
         [bm25, dense],

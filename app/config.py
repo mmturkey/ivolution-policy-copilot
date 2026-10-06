@@ -24,8 +24,23 @@ class Settings:
     generation_candidate_depth: int = 12
     evidence_max_statements: int = 6
     generation_mode: str = "extractive"
+    neighbor_expansion_enabled: bool = False
+    neighbor_chunks_before: int = 1
+    neighbor_chunks_after: int = 1
+    max_neighbor_search_distance: int = 2
+    max_expanded_chunks_total: int = 24
+    neighbor_seed_count: int = 4
+    neighbor_non_seed_count: int = 8
 
     def __post_init__(self) -> None:
+        from app.retrieval.neighbors import NeighborExpansionConfig
+        NeighborExpansionConfig(enabled=self.neighbor_expansion_enabled,
+                                chunks_before=self.neighbor_chunks_before,
+                                chunks_after=self.neighbor_chunks_after,
+                                max_search_distance=self.max_neighbor_search_distance,
+                                max_expanded_chunks_total=self.max_expanded_chunks_total,
+                                neighbor_seed_count=self.neighbor_seed_count,
+                                neighbor_non_seed_count=self.neighbor_non_seed_count)
         if self.generation_mode not in {"extractive", "freeform"}:
             raise ValueError("RAG_GENERATION_MODE must be extractive or freeform.")
         if self.semantic_threshold is not None and not 0 < self.semantic_threshold <= 1:
@@ -67,6 +82,13 @@ class Settings:
             generation_candidate_depth=_env_int("RAG_GENERATION_CANDIDATE_DEPTH", 12),
             evidence_max_statements=_env_int("RAG_EVIDENCE_MAX_STATEMENTS", 6),
             generation_mode=os.getenv("RAG_GENERATION_MODE", "extractive"),
+            neighbor_expansion_enabled=os.getenv("RAG_NEIGHBOR_EXPANSION_ENABLED", "false").lower() in {"1", "true", "yes"},
+            neighbor_chunks_before=_env_int("RAG_NEIGHBOR_CHUNKS_BEFORE", 1),
+            neighbor_chunks_after=_env_int("RAG_NEIGHBOR_CHUNKS_AFTER", 1),
+            max_neighbor_search_distance=_env_int("RAG_MAX_NEIGHBOR_SEARCH_DISTANCE", 2),
+            max_expanded_chunks_total=_env_int("RAG_MAX_EXPANDED_CHUNKS_TOTAL", 24),
+            neighbor_seed_count=_env_int("RAG_NEIGHBOR_SEED_COUNT", 4),
+            neighbor_non_seed_count=_env_int("RAG_NEIGHBOR_NON_SEED_COUNT", 8),
         )
 
 

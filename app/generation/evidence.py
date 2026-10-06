@@ -29,6 +29,7 @@ class EvidencePack:
     candidate_count: int
     excluded_count: int
     selection_seconds: float
+    deduplicated_statement_count: int = 0
 
 
 def extract_evidence_units(evidence: Sequence[RetrievalResult]) -> list[EvidenceUnit]:
@@ -132,9 +133,19 @@ class StatementEvidenceSelector:
 
         return selection_is_relevant(question, selected, pack.units)
 
-    def select(self, question: str, evidence: Sequence[RetrievalResult]) -> EvidencePack:
+    def select(self, question: str, evidence: Sequence[RetrievalResult], *, deduplicate_statements: bool = False) -> EvidencePack:
         started = time.perf_counter()
         candidates = extract_evidence_units(evidence)
+        duplicate_count = 0
+        if deduplicate_statements:
+            unique = {}
+            for unit in candidates:
+                key = (unit.chunk.source_path or unit.chunk.source_filename, unit.chunk.source_filename,
+                       tuple(unit.chunk.section_path), unit.kind,
+                       (unit.table or {}).get("self_ref"), " ".join(unit.text.split()))
+                unique.setdefault(key, unit)
+            duplicate_count = len(candidates) - len(unique)
+            candidates = list(unique.values())
         usable = [unit for unit in candidates if len(unit.text) <= self.max_statement_chars]
         pairs = [(question, " > ".join(unit.chunk.section_path) + "\n" + unit.text) for unit in usable]
         encoder = getattr(self.scoring_model, "_model", None)
@@ -167,7 +178,7 @@ class StatementEvidenceSelector:
         selected.sort(key=lambda row: (-row[0], row[1].unit_id))
         units = tuple(unit for _, unit in selected)
         return EvidencePack(units, project_evidence(units), len(candidates), len(candidates) - len(usable),
-                            time.perf_counter() - started)
+                            time.perf_counter() - started, duplicate_count)
 
 
 def selector_for_retriever(retriever, *, max_statements=6) -> StatementEvidenceSelector:

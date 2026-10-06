@@ -30,6 +30,7 @@ from app.retrieval import (
     ReciprocalRankFusionRetriever,
     RerankingRetriever,
 )
+from app.retrieval.neighbors import ContextualNeighborExpander, NeighborExpansionConfig
 
 
 class Searcher(Protocol):
@@ -87,6 +88,7 @@ class RetrievalState:
     authority_catalog: DocumentAuthorityCatalog | None = None
     semantic_scorer: SemanticSupportScorer | None = None
     evidence_selector: StatementEvidenceSelector | None = None
+    neighbor_expander: ContextualNeighborExpander | None = None
 
 
 MODEL_FAILURE_REASONS = {
@@ -183,6 +185,14 @@ class RagService:
                     authority_catalog=DocumentAuthorityCatalog(chunks),
                     semantic_scorer=replacement.semantic_scorer,
                     evidence_selector=replacement.evidence_selector,
+                    neighbor_expander=(ContextualNeighborExpander(chunks, config=NeighborExpansionConfig(
+                        enabled=True, chunks_before=self.settings.neighbor_chunks_before,
+                        chunks_after=self.settings.neighbor_chunks_after,
+                        max_search_distance=self.settings.max_neighbor_search_distance,
+                        max_expanded_chunks_total=self.settings.max_expanded_chunks_total,
+                        neighbor_seed_count=self.settings.neighbor_seed_count,
+                        neighbor_non_seed_count=self.settings.neighbor_non_seed_count,
+                    )) if self.settings.neighbor_expansion_enabled else None),
                 )
             except RagServiceError:
                 raise
@@ -215,6 +225,7 @@ class RagService:
                 normalized, evidence, authority_catalog=state.authority_catalog,
                 semantic_scorer=state.semantic_scorer,
                 evidence_selector=state.evidence_selector,
+                neighbor_expander=state.neighbor_expander,
             )
         else:
             answer = self._generation_service.answer(normalized, evidence)

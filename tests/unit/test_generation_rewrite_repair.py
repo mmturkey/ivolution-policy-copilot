@@ -247,4 +247,8 @@ def test_privacy_safe_diagnostic_records_rewrite_initial_and_final_reasons():
         "repair_attempted", "repair_type", "repair_eligibility_reason", "initial_grounding_reason",
         "final_grounding_reason", "generation_calls", "evidence_selection_seconds", "evidence_candidate_count",
         "evidence_selected_count", "evidence_excluded_count", "selected_chunk_ids",
+        "seed_chunk_ids", "expanded_chunk_ids", "neighbor_added_count",
+        "neighbor_skipped_boilerplate_count", "neighbor_skipped_boundary_count",
+        "neighbor_skipped_metadata_count", "deduplicated_count",
+        "neighbor_expansion_seconds", "deduplicated_statement_count",
     }

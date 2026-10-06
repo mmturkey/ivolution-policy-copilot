@@ -25,6 +25,7 @@ from app.generation.prompting import (
     build_extractive_prompt,
 )
 from app.retrieval.models import RetrievalResult
+from app.retrieval.neighbors import ContextualNeighborExpander
 
 
 class LocalGenerator(Protocol):
@@ -46,6 +47,15 @@ class GenerationDiagnostics:
     evidence_selected_count: int = 0
     evidence_excluded_count: int = 0
     selected_chunk_ids: tuple[str, ...] = ()
+    seed_chunk_ids: tuple[str, ...] = ()
+    expanded_chunk_ids: tuple[str, ...] = ()
+    neighbor_added_count: int = 0
+    neighbor_skipped_boilerplate_count: int = 0
+    neighbor_skipped_boundary_count: int = 0
+    neighbor_skipped_metadata_count: int = 0
+    deduplicated_count: int = 0
+    neighbor_expansion_seconds: float = 0.0
+    deduplicated_statement_count: int = 0
 
 
 class GroundedGenerationService:
@@ -60,6 +70,7 @@ class GroundedGenerationService:
         min_semantic_score: float | None = None,
         evidence_selector: StatementEvidenceSelector | None = None,
         generation_mode: GenerationMode = "extractive",
+        neighbor_expander: ContextualNeighborExpander | None = None,
     ) -> None:
         if generation_mode not in {"extractive", "freeform"}:
             raise ValueError("Invalid generation mode.")
@@ -73,6 +84,7 @@ class GroundedGenerationService:
         self.semantic_scorer = semantic_scorer if generation_mode == "freeform" else None
         self.min_semantic_score = min_semantic_score if generation_mode == "freeform" else None
         self.evidence_selector = evidence_selector
+        self.neighbor_expander = neighbor_expander
 
     def answer(
         self,
@@ -83,11 +95,13 @@ class GroundedGenerationService:
         semantic_scorer: SemanticSupportScorer | None = None,
         diagnostics: GenerationDiagnostics | None = None,
         evidence_selector: StatementEvidenceSelector | None = None,
+        neighbor_expander: ContextualNeighborExpander | None = None,
     ) -> GroundedAnswer:
         trace = GenerationDiagnostics()
         result = self._answer(question, evidence, authority_catalog=authority_catalog,
                               semantic_scorer=semantic_scorer, trace=trace,
-                              evidence_selector=evidence_selector or self.evidence_selector)
+                              evidence_selector=evidence_selector or self.evidence_selector,
+                              neighbor_expander=neighbor_expander or self.neighbor_expander)
         if trace.final_grounding_reason == "not_applicable":
             if result.status == "conflict":
                 trace.final_grounding_reason = "conflict"
@@ -117,6 +131,7 @@ class GroundedGenerationService:
         semantic_scorer: SemanticSupportScorer | None,
         trace: GenerationDiagnostics,
         evidence_selector: StatementEvidenceSelector | None,
+        neighbor_expander: ContextualNeighborExpander | None,
     ) -> GroundedAnswer:
         if not question.strip():
             return _refusal("empty_question")
@@ -136,13 +151,26 @@ class GroundedGenerationService:
         generation_evidence = authority.evidence
         if not generation_evidence:
             return _refusal("insufficient_evidence")
+        if neighbor_expander is not None:
+            expansion = neighbor_expander.expand(question, generation_evidence, catalog)
+            generation_evidence = expansion.evidence
+            details = expansion.diagnostics
+            trace.seed_chunk_ids, trace.expanded_chunk_ids = details.seed_chunk_ids, details.expanded_chunk_ids
+            trace.neighbor_added_count = details.neighbor_added_count
+            trace.neighbor_skipped_boilerplate_count = details.neighbor_skipped_boilerplate_count
+            trace.neighbor_skipped_boundary_count = details.neighbor_skipped_boundary_count
+            trace.neighbor_skipped_metadata_count = details.neighbor_skipped_metadata_count
+            trace.deduplicated_count = details.deduplicated_count
+            trace.neighbor_expansion_seconds = details.expansion_seconds
+            if not generation_evidence:
+                return _refusal("insufficient_evidence")
         conflict = analyze_conflicts(question, generation_evidence, resolve_authority=False)
 
         if conflict and conflict.status == "conflict":
             try:
                 citations = build_citations(
                     conflict.chunk_ids,
-                    evidence,
+                    generation_evidence,
                 )
             except GenerationValidationError:
                 citations = []
@@ -171,7 +199,7 @@ class GroundedGenerationService:
             # Resolve/filter the full candidate pool before any relevance selection.
             authoritative = select_repair_evidence(question, generation_evidence, catalog)
             try:
-                pack = evidence_selector.select(question, authoritative)
+                pack = evidence_selector.select(question, authoritative, deduplicate_statements=True) if neighbor_expander is not None else evidence_selector.select(question, authoritative)
             except Exception:
                 trace.final_grounding_reason = "evidence_selection_failed"
                 return _refusal("evidence_selection_failed")
@@ -179,6 +207,7 @@ class GroundedGenerationService:
             trace.evidence_candidate_count = pack.candidate_count
             trace.evidence_selected_count = len(pack.units)
             trace.evidence_excluded_count = pack.excluded_count
+            trace.deduplicated_statement_count = pack.deduplicated_statement_count
             generation_evidence = list(pack.evidence)
             if not generation_evidence:
                 return _refusal("insufficient_evidence")

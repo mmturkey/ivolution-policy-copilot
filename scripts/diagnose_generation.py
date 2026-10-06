@@ -20,6 +20,9 @@ from app.generation.models import ModelGeneration
 from app.generation.semantic import EmbeddingSemanticScorer
 from app.retrieval.dense import SentenceTransformerEmbeddingModel
 from scripts.evaluate_benchmark import _build_evidence_selector, _build_ollama_generator, _build_retrievers
+from app.retrieval.neighbors import add_neighbor_arguments, neighbor_expander_from_args
+from app.retrieval.boilerplate import mark_boilerplate
+from app.evaluation.manual_boilerplate import apply_review, load_review
 
 
 class ObservedGenerator:
@@ -58,21 +61,21 @@ class ObservedSelector:
     def __init__(self, selector):
         self.selector, self.pack = selector, None
 
-    def select(self, question, evidence):
-        self.pack = self.selector.select(question, evidence)
+    def select(self, question, evidence, **kwargs):
+        self.pack = self.selector.select(question, evidence, **kwargs)
         return self.pack
 
     def selection_is_relevant(self, question, selected, pack):
         return self.selector.selection_is_relevant(question, selected, pack)
 
 
-def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_ids=None, semantic_scorer=None, min_semantic_score=None, evidence_selector=None, generation_mode="extractive"):
+def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_ids=None, semantic_scorer=None, min_semantic_score=None, evidence_selector=None, generation_mode="extractive", neighbor_expander=None):
     cases = select_cases(cases, case_ids)
     selection = ObservedSelector(evidence_selector) if evidence_selector else None
     observer = ObservedGenerator(generator, generation_mode=generation_mode, selection=selection) if generator else None
     if generation_mode == "extractive":
         semantic_scorer, min_semantic_score = None, None
-    service = GroundedGenerationService(observer, authority_chunks=chunks, semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score, evidence_selector=selection, generation_mode=generation_mode)
+    service = GroundedGenerationService(observer, authority_chunks=chunks, semantic_scorer=semantic_scorer, min_semantic_score=min_semantic_score, evidence_selector=selection, generation_mode=generation_mode, neighbor_expander=neighbor_expander)
     for case in cases:
         started = time.perf_counter()
         evidence = retriever.search(case.question, top_k=top_k)
@@ -85,6 +88,8 @@ def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_id
             "selected_chunk_ids": [result.chunk_id for result in authority.evidence],
             "conflict_chunk_ids": list(authority.conflict_ids),
         }
+        if neighbor_expander is not None and not observer:
+            record.update(asdict(neighbor_expander.expand(case.question, authority.evidence, service.authority_catalog).diagnostics))
         if observer:
             if selection:
                 selection.pack = None
@@ -158,6 +163,10 @@ def parse_args(argv=None):
     parser.add_argument("--cross-encoder-model", default="cross-encoder/ms-marco-MiniLM-L-6-v2")
     parser.add_argument("--ollama-model", default=None)
     parser.add_argument("--ollama-base-url", default=None)
+    filtering = parser.add_mutually_exclusive_group()
+    filtering.add_argument("--filter-boilerplate", action="store_true")
+    filtering.add_argument("--manual-boilerplate-review", type=Path)
+    add_neighbor_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -170,8 +179,14 @@ def main():
             raise ValueError("Invalid semantic threshold.")
         cases = select_cases(load_benchmark_jsonl(args.benchmark), args.case_id)
         chunks = load_document_chunks_jsonl(args.chunks_file)
+        if args.check == "generation" and args.neighbor_expansion_enabled and not args.case_id:
+            raise ValueError("Expanded model diagnostics require explicit case IDs.")
+        marked = apply_review(chunks, load_review(args.manual_boilerplate_review)) if args.manual_boilerplate_review else mark_boilerplate(chunks) if args.filter_boilerplate else chunks
+        excluded = {chunk.chunk_id for chunk in marked if chunk.metadata.get("retrieval_excluded") is True}
+        expander = neighbor_expander_from_args(marked, args, excluded_chunk_ids=excluded)
         embedding_model = SentenceTransformerEmbeddingModel(args.dense_model) if args.semantic_threshold is not None and args.check == "generation" and args.generation_mode == "freeform" else None
-        retriever = _build_retrievers(chunks, {args.retrieval_config}, args, embedding_model=embedding_model)[args.retrieval_config]
+        retriever = _build_retrievers(chunks, {args.retrieval_config}, args, embedding_model=embedding_model,
+                                      excluded_chunk_ids=excluded if args.filter_boilerplate or args.manual_boilerplate_review else None)[args.retrieval_config]
         generator = _build_ollama_generator(args) if args.check == "generation" else None
         selector = _build_evidence_selector(retriever, args) if generator is not None else None
         for record in diagnose_cases(
@@ -180,6 +195,7 @@ def main():
             min_semantic_score=args.semantic_threshold,
             evidence_selector=selector,
             generation_mode=args.generation_mode,
+            neighbor_expander=expander,
         ):
             print(json.dumps(record, ensure_ascii=True))
     except Exception as exc:
