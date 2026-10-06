@@ -59,6 +59,8 @@ evaluation/**
 !evaluation/examples/synthetic_benchmark.jsonl
 !evaluation/examples/multilingual_benchmark.jsonl
 !evaluation/examples/multilingual_chunks.jsonl
+!evaluation/examples/decomposition_benchmark.jsonl
+!evaluation/examples/decomposition_chunks.jsonl
 !evaluation/private/
 !evaluation/private/.gitkeep
 !evaluation/results/
