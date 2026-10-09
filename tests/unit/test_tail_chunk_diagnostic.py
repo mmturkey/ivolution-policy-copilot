@@ -47,12 +47,27 @@ def test_generic_candidates_fail_full_line_match_without_exclusion():
     assert report["aggregate"]["indicator_candidates_retained"] == 1
 
 
-@pytest.mark.parametrize("filename", ["HR-016_synthetic.pdf", "PRD-010_synthetic.pdf", "TEC-010_synthetic.pdf"])
+@pytest.mark.parametrize("filename", ["synthetic-arabic-a.pdf", "synthetic-arabic-b.pdf", "synthetic-arabic-c.pdf"])
 def test_named_arabic_documents_never_mark_position_as_safe(filename):
-    row = diagnose_tail_chunks([chunk(1, "Synthetic English-looking footer.", filename)])["rows"][0]
+    row = diagnose_tail_chunks(
+        [chunk(1, "Synthetic English-looking footer.", filename)],
+        known_arabic_documents=[filename],
+    )["rows"][0]
     assert row["known_arabic_document"] is True
     assert row["positional_exclusion_allowed"] is False
     assert row["positional_safety_warning"] is True
+
+
+def test_known_arabic_configuration_matches_basename_case_without_changing_filter():
+    records = [chunk(1, "Confidential", "synthetic-arabic-a.pdf")]
+    default = diagnose_tail_chunks(records)["rows"][0]
+    configured = diagnose_tail_chunks(
+        records, known_arabic_documents=["synthetic-folder/SYNTHETIC-ARABIC-A.PDF"],
+    )["rows"][0]
+    assert default["known_arabic_document"] is False
+    assert configured["known_arabic_document"] is True
+    assert configured["current_filter_excluded"] == default["current_filter_excluded"]
+    assert configured["current_filter_reason"] == default["current_filter_reason"]
 
 
 def test_arabic_script_detection_and_content_only_decision():

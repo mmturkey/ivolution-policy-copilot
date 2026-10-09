@@ -541,3 +541,95 @@ def _citation(chunk):
         page_numbers=chunk.page_numbers,
         section_path=chunk.section_path,
     )
+
+
+@pytest.mark.parametrize("cited_id,valid", [("seed", True), ("expanded", True), ("unrelated", False)])
+def test_citation_validity_uses_only_recorded_final_evidence(cited_id, valid):
+    from app.evaluation.benchmark import _pipeline_case_result
+    from app.generation.authority import DocumentAuthorityCatalog
+    from app.generation.service import GenerationDiagnostics
+
+    chunks = {key: _chunk(key) for key in ("seed", "expanded", "unrelated")}
+    trace = GenerationDiagnostics(selected_chunk_ids=("seed", "expanded"),
+                                  final_selected_unit_ids=("expanded:s1",))
+    result = _pipeline_case_result(
+        _case("synthetic-final", "factual", "Synthetic question", required=["expanded"]),
+        GroundedAnswer(status="answered", reason="supported", answer=chunks[cited_id].text, citations=[_citation(chunks[cited_id])]),
+        [_result(chunks["seed"], 1)], retrieval_latency=0, generation_latency=0,
+        total_latency=0, retrieval_error=None, generation_error=None, top_k=1,
+        authority_catalog=DocumentAuthorityCatalog(tuple(chunks.values())), generation_diagnostics=trace,
+    )
+    assert result["citation_checks"] == [valid]
+    assert result["grounded"] is valid
+    assert result["retrieved_chunk_ids"] == ["seed"]
+    assert result["final_evidence_chunk_ids"] == ["seed", "expanded"]
+    assert result["final_selected_unit_ids"] == ["expanded:s1"]
+    assert result["final_evidence"][1]["origin"] == "post_retrieval"
+    assert result["failure_type"] == "retrieval_miss"
+
+
+@pytest.mark.parametrize("cited_id", ["missing", "seed"])
+def test_ordinary_grounding_does_not_resolve_missing_final_ids_from_original_retrieval(cited_id):
+    from app.evaluation.benchmark import _pipeline_case_result
+    from app.generation.authority import DocumentAuthorityCatalog
+    from app.generation.service import GenerationDiagnostics
+
+    seed = _chunk("seed", "Employees receive 24 days of annual leave.")
+    missing = _chunk("missing", seed.text)
+    cited = missing if cited_id == "missing" else seed
+    result = _pipeline_case_result(
+        _case("synthetic-unresolved", "factual", "How much annual leave?", required=["seed"]),
+        GroundedAnswer(status="answered", reason="supported", answer=cited.text, citations=[_citation(cited)]),
+        [_result(seed, 1)], retrieval_latency=0, generation_latency=0, total_latency=0,
+        retrieval_error=None, generation_error=None, top_k=1,
+        authority_catalog=DocumentAuthorityCatalog((seed,)),
+        generation_diagnostics=GenerationDiagnostics(selected_chunk_ids=("missing",)),
+    )
+    assert result["unresolved_final_evidence_chunk_ids"] == ["missing"]
+    assert result["final_evidence"] == []
+    assert result["citation_checks"] == [False]
+    assert result["grounded"] is False
+    assert result["retrieved_chunk_ids"] == ["seed"]
+
+
+@pytest.mark.parametrize("cited_id,grounded", [("seed", True), ("catalog-only", False)])
+def test_service_without_final_evidence_diagnostics_keeps_original_grounding(cited_id, grounded):
+    from app.generation.authority import DocumentAuthorityCatalog
+
+    chunks = {key: _chunk(key, "Employees receive 24 days of annual leave.")
+              for key in ("seed", "catalog-only")}
+    case = _case("synthetic-fallback", "factual", "How much annual leave?", required=["seed"])
+    answer = GroundedAnswer(status="answered", reason="supported", answer=chunks[cited_id].text,
+                            citations=[_citation(chunks[cited_id])])
+    service = StaticGenerationService({case.question: answer})
+    service.authority_catalog = DocumentAuthorityCatalog(tuple(chunks.values()))
+    evaluation = evaluate_pipeline(
+        "synthetic", StaticRetriever({case.question: [_result(chunks["seed"], 1)]}), service, [case], top_k=1,
+    )
+    [result] = evaluation.report["cases"]
+    assert result["final_evidence_provenance_source"] == "original_retrieval"
+    assert result["final_evidence_chunk_ids"] == ["seed"]
+    assert result["grounded"] is grounded
+    assert result["citations_valid"] is grounded
+    assert evaluation.ragas_records[0].retrieval_results == (_result(chunks["seed"], 1),)
+
+
+@pytest.mark.parametrize("field,value", [("source_filename", "wrong.pdf"), ("page_numbers", [99]),
+                                         ("section_path", ["Wrong section"])])
+def test_final_evidence_citation_preserves_metadata_checks(field, value):
+    from app.evaluation.benchmark import _pipeline_case_result
+    from app.generation.authority import DocumentAuthorityCatalog
+    from app.generation.service import GenerationDiagnostics
+
+    seed, expanded = _chunk("seed"), _chunk("expanded")
+    citation = _citation(expanded).model_copy(update={field: value})
+    result = _pipeline_case_result(
+        _case("synthetic-metadata", "factual", "Synthetic question", required=["expanded"]),
+        GroundedAnswer(status="answered", reason="supported", answer=expanded.text, citations=[citation]), [_result(seed, 1)],
+        retrieval_latency=0, generation_latency=0, total_latency=0, retrieval_error=None,
+        generation_error=None, top_k=1, authority_catalog=DocumentAuthorityCatalog((seed, expanded)),
+        generation_diagnostics=GenerationDiagnostics(selected_chunk_ids=("expanded",)),
+    )
+    assert result["citation_checks"] == [False]
+    checks = result["citation_check_details"][0]["checks"]
+    assert checks[field] is False and checks["chunk_id"] is True

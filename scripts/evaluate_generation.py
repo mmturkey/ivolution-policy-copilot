@@ -63,6 +63,8 @@ def main() -> None:
     report = evaluate_generation_service(service, cases, evidence_by_case)
     report["generator"] = "ollama" if args.use_ollama else "synthetic_expected"
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    if report["status"] != "completed":
+        raise SystemExit(1)
 
 
 def _build_generator(args: argparse.Namespace):

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.generation.models import GroundedAnswer
+from app.generation.ollama import GenerationError
 from app.generation.synthetic import GenerationEvaluationCase
 from app.retrieval.models import RetrievalResult
 
@@ -19,11 +20,20 @@ def evaluate_generation_service(
 
     for case in cases:
         case_start = time.perf_counter()
-        answer = service.answer(case.question, evidence_by_case[case.case_id])
-        results.append(_case_result(case, answer, time.perf_counter() - case_start))
+        try:
+            answer = service.answer(case.question, evidence_by_case[case.case_id])
+        except GenerationError as exc:
+            results.append({"case_id": case.case_id, "expected_status": case.expected_status,
+                            "status": "error", "status_correct": False, "citations_correct": False,
+                            "answer_terms_present": False, "error_type": type(exc).__name__,
+                            "reason": str(exc), "elapsed_seconds": round(time.perf_counter() - case_start, 4)})
+        else:
+            results.append(_case_result(case, answer, time.perf_counter() - case_start))
 
     total_elapsed = time.perf_counter() - start
     return {
+        "status": "incomplete" if any(r["status"] == "error" for r in results) else "completed",
+        "infrastructure_errors": sum(r["status"] == "error" for r in results),
         "num_cases": len(cases),
         "metrics": _metrics(results),
         "average_latency_seconds": round(total_elapsed / len(cases), 4) if cases else 0.0,

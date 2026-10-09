@@ -15,8 +15,6 @@ if str(PROJECT_ROOT) not in sys.path:
 from app.evaluation import load_benchmark_jsonl, load_document_chunks_jsonl
 from app.generation.grounding import GenerationValidationError, assess_grounding, diagnose_claim_grounding, parse_model_generation
 from app.generation.service import GenerationDiagnostics, GroundedGenerationService
-from app.generation.extractive import construct_extractive_answer, select_evidence_ids
-from app.generation.models import ModelGeneration
 from app.generation.semantic import EmbeddingSemanticScorer
 from app.retrieval.dense import SentenceTransformerEmbeddingModel
 from scripts.evaluate_benchmark import _build_evidence_selector, _build_ollama_generator, _build_retrievers
@@ -36,12 +34,7 @@ class ObservedGenerator:
         self.calls += 1
         raw = self.generator.generate(prompt)
         try:
-            if self.generation_mode == "extractive":
-                pack = self.selection.pack
-                answer = construct_extractive_answer(select_evidence_ids(raw, pack.units), pack.evidence)
-                self.outputs.append(ModelGeneration(status=answer.status, answer=answer.answer,
-                    citation_chunk_ids=[citation.chunk_id for citation in answer.citations]))
-            else:
+            if self.generation_mode != "extractive":
                 self.outputs.append(parse_model_generation(raw))
         except GenerationValidationError:
             pass
@@ -67,6 +60,46 @@ class ObservedSelector:
 
     def selection_is_relevant(self, question, selected, pack):
         return self.selector.selection_is_relevant(question, selected, pack)
+
+    @property
+    def excluded_chunk_ids(self):
+        return getattr(self.selector, "excluded_chunk_ids", frozenset())
+
+
+def _extractive_diagnostics(case, answer, trace, pack, threshold):
+    """Observe finalized units, scoped to their citations as in production validation."""
+    claims = []
+    if answer.status == "answered" and pack is not None:
+        selected = set(trace.final_selected_unit_ids)
+        cited = {citation.chunk_id for citation in answer.citations}
+        origins = {result.chunk_id: result for result in pack.evidence}
+        for unit in pack.units:
+            if unit.unit_id not in selected:
+                continue
+            origin = origins.get(unit.chunk.chunk_id)
+            for claim in diagnose_claim_grounding(
+                unit.text, [unit.chunk.chunk_id] if unit.chunk.chunk_id in cited else [],
+                [origin] if origin is not None else [], min_token_overlap=threshold,
+            ):
+                claims.append(dict(asdict(claim), claim_index=len(claims) + 1,
+                                   case_id=case.id, generation_calls=trace.generation_calls,
+                                   repair_eligible=False))
+    return {
+        "lexical_threshold": threshold,
+        "semantic_threshold": None,
+        "expected_status": case.expected_status,
+        "actual_status": answer.status,
+        "status_correct": answer.status == case.expected_status,
+        "grounding_reason": trace.final_grounding_reason,
+        "claim_count": len(claims),
+        "unsupported_claim_count": sum(not claim["citation_support"] for claim in claims),
+        "repair_eligible": False,
+        **asdict(trace),
+        "cited_chunk_ids": [citation.chunk_id for citation in answer.citations],
+        "generations": [{"generation_index": 1, "status": answer.status,
+                         "grounding_reason": trace.final_grounding_reason,
+                         "repair_eligible": False, "claims": claims}] if trace.generation_calls else [],
+    }
 
 
 def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_ids=None, semantic_scorer=None, min_semantic_score=None, evidence_selector=None, generation_mode="extractive", neighbor_expander=None):
@@ -97,6 +130,12 @@ def diagnose_cases(cases, chunks, retriever, *, generator=None, top_k=5, case_id
             observer.calls = 0
             trace = GenerationDiagnostics()
             answer = service.answer(case.question, evidence, diagnostics=trace)
+            if generation_mode == "extractive":
+                record.update(_extractive_diagnostics(case, answer, trace,
+                    selection.pack if selection else None, service.min_token_overlap))
+                record["seconds"] = round(time.perf_counter() - started, 4)
+                yield record
+                continue
             selected_evidence = selection.pack.evidence if selection and selection.pack else authority.evidence
             first = observer.outputs[0] if observer.outputs else None
             assessment = assess_grounding(

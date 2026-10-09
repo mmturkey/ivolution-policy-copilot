@@ -146,6 +146,8 @@ def main() -> None:
         )
         raise SystemExit(1) from None
     print(json.dumps(summary, indent=2, ensure_ascii=True))
+    if summary["status"] != "completed":
+        raise SystemExit(1)
 
 
 def run(args: argparse.Namespace) -> dict:
@@ -262,8 +264,10 @@ def run(args: argparse.Namespace) -> dict:
     if args.sanitized_report:
         write_sanitized_markdown(payload, args.sanitized_report)
 
+    measured_reports = payload["retrieval"] + ([payload["pipeline"]] if payload["pipeline"] else [])
     return {
-        "status": "completed",
+        "status": "incomplete" if any(report["status"] == "incomplete" for report in measured_reports) else "completed",
+        "infrastructure_errors": sum(report["infrastructure_errors"] for report in measured_reports),
         "indexing": {
             "boilerplate_filter_enabled": args.filter_boilerplate,
             "manual_review_enabled": args.manual_boilerplate_review is not None,

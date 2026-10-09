@@ -24,7 +24,6 @@ _SIGNALS = {
 }
 _CONTENT_TYPES = {"text", "table", "mixed", "list", "picture", "heading", "header", "footer"}
 _REASONS = {"tail_boilerplate", "content_boilerplate"}
-_ARABIC_DOCUMENT = re.compile(r"^(?:HR-016|PRD-010|TEC-010)(?:[_ .-]|$)", re.I)
 _METADATA_LINE = re.compile(r"^(?:document|version|effective(?: date)?|owner|supersedes|replaces)\s*:", re.I)
 _LENGTH_BUCKETS = ("empty", "1-80", "81-200", "201-500", "501-1000", "over_1000")
 
@@ -55,14 +54,19 @@ def _length_bucket(length: int) -> str:
     return "over_1000"
 
 
-def diagnose_tail_chunks(chunks: Sequence[DocumentChunk]) -> dict:
+def diagnose_tail_chunks(
+    chunks: Sequence[DocumentChunk], *, known_arabic_documents: Sequence[str] = (),
+) -> dict:
     """Return one allowlisted row per final-three chunk and aggregate statistics.
 
     Current decisions reuse the existing footer predicate, unmodified. Its
     document-wide language/script checks are retained for an accurate comparison;
     footer checks, new content signals, repetition, and statistics inspect tails only.
     No ML models, retrieval, PDF conversion, or generation are involved.
+    Optional known-Arabic basenames affect diagnostic safety flags only; no
+    corpus-specific names are inferred and current filter decisions are unchanged.
     """
+    known_arabic_names = {_filename(name).casefold() for name in known_arabic_documents}
     groups = defaultdict(list)
     for position, chunk in enumerate(chunks):
         groups[(chunk.source_path, chunk.source_filename)].append(position)
@@ -118,7 +122,7 @@ def diagnose_tail_chunks(chunks: Sequence[DocumentChunk]) -> dict:
             reason = chunk.metadata.get("retrieval_exclusion_reason") if already_excluded else (
                 "tail_boilerplate" if language == "english" else "content_boilerplate"
             )
-            known_arabic = bool(_ARABIC_DOCUMENT.match(_filename(chunk.source_filename)))
+            known_arabic = _filename(chunk.source_filename).casefold() in known_arabic_names
             content_type = chunk.content_type if chunk.content_type in _CONTENT_TYPES else "other"
             row = {
                 "source_filename": _filename(chunk.source_filename),

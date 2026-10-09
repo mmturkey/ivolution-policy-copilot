@@ -67,6 +67,8 @@ def render_sanitized_markdown(payload: dict[str, Any]) -> str:
 
     lines.extend(["", "## End-to-End Results", ""])
     if pipeline:
+        if pipeline.get("status") == "incomplete":
+            lines.append(f"Run incomplete: {pipeline.get('infrastructure_errors', 0)} infrastructure errors. Metrics are incomplete.")
         lines.extend(
             [
                 "| Metric | Result |",

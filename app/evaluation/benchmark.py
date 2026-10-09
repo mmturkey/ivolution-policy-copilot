@@ -8,11 +8,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
+from types import SimpleNamespace
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from app.evaluation.ragas_eval import RagasEvaluationRecord
 from app.generation.grounding import answer_is_supported
+from app.generation.comparison import comparison_answer_is_supported
 from app.generation.models import AnswerStatus, GroundedAnswer
 from app.generation.service import GenerationDiagnostics, GroundedGenerationService
 from app.ingestion import DocumentChunk
@@ -31,6 +33,7 @@ BenchmarkCategory = Literal[
 ]
 
 FAILURE_TYPES = {
+    "retrieval_error",
     "retrieval_miss",
     "partial_evidence",
     "wrong_version",
@@ -220,8 +223,8 @@ def evaluate_retrieval(
             (1.0 / rank for rank, chunk_id in enumerate(retrieved_ids[:5], start=1) if chunk_id in relevant),
             0.0,
         )
-        failure = None
-        if case.answerable:
+        failure = "retrieval_error" if error_type else None
+        if case.answerable and not error_type:
             failure = classify_retrieval_failure(case, retrieved_ids, k=min(5, max_k))
 
         case_results.append(
@@ -230,21 +233,21 @@ def evaluate_retrieval(
                 "category": case.category,
                 "answerable": case.answerable,
                 "retrieved_chunk_ids": retrieved_ids,
-                "hits": hit_values if case.answerable else {},
-                "full_evidence": full_values if case.answerable and required else {},
-                "reciprocal_rank": reciprocal_rank if case.answerable else None,
-                "reciprocal_rank_deep": next((1 / rank for rank, chunk_id in enumerate(retrieved_ids, 1) if chunk_id in relevant), 0.0) if case.answerable else None,
+                "hits": hit_values if case.answerable and not error_type else {},
+                "full_evidence": full_values if case.answerable and required and not error_type else {},
+                "reciprocal_rank": reciprocal_rank if case.answerable and not error_type else None,
+                "reciprocal_rank_deep": next((1 / rank for rank, chunk_id in enumerate(retrieved_ids, 1) if chunk_id in relevant), 0.0) if case.answerable and not error_type else None,
                 "latency_seconds": elapsed,
                 "failure_type": failure,
                 "error_type": error_type,
             }
         )
 
-    answerable = [result for result in case_results if result["answerable"]]
+    answerable = [result for result in case_results if result["answerable"] and not result["error_type"]]
     required_cases = [
         result
         for result, case in zip(case_results, cases, strict=True)
-        if case.answerable and case.required_chunk_ids
+        if case.answerable and case.required_chunk_ids and not result["error_type"]
     ]
     latencies = [result["latency_seconds"] for result in case_results]
     metrics: dict[str, Any] = {
@@ -267,6 +270,8 @@ def evaluate_retrieval(
     if max_k > 5:
         metrics[f"mrr@{max_k}"] = _mean([result["reciprocal_rank_deep"] for result in answerable])
     return {
+        "status": "incomplete" if any(result["error_type"] for result in case_results) else "completed",
+        "infrastructure_errors": sum(bool(result["error_type"]) for result in case_results),
         "configuration": name,
         "metrics": metrics,
         "categories": _retrieval_categories(case_results, cases, ks),
@@ -299,6 +304,12 @@ def evaluate_pipeline(
             retrieval_error = exc.__class__.__name__
         retrieval_latency = time.perf_counter() - retrieval_started
 
+        if retrieval_error:
+            case_results.append(_retrieval_error_case_result(
+                case, retrieval_error, retrieval_latency, time.perf_counter() - total_started,
+            ))
+            continue
+
         generation_started = time.perf_counter()
         trace = GenerationDiagnostics()
         try:
@@ -308,7 +319,7 @@ def evaluate_pipeline(
                 answer = generation_service.answer(case.question, evidence)
             generation_error = None
         except Exception as exc:
-            answer = GroundedAnswer(status="refused", answer=None, citations=[], reason="generation_error")
+            answer = SimpleNamespace(status="error", answer=None, citations=[], reason="generation_error")
             generation_error = exc.__class__.__name__
         generation_latency = time.perf_counter() - generation_started
         total_latency = time.perf_counter() - total_started
@@ -323,23 +334,28 @@ def evaluate_pipeline(
             retrieval_error=retrieval_error,
             generation_error=generation_error,
             top_k=top_k,
+            authority_catalog=getattr(generation_service, "authority_catalog", None),
+            generation_diagnostics=trace,
         )
         result["evidence_selection_seconds"] = trace.evidence_selection_seconds
         result["evidence_selected_count"] = trace.evidence_selected_count
         case_results.append(result)
-        ragas_records.append(
-            RagasEvaluationRecord(
-                case_id=case.id,
-                question=case.question,
-                response=answer.answer,
-                reference_answer=case.reference_answer,
-                retrieval_results=tuple(evidence),
-                status=answer.status,
-                deterministic_grounded=result["grounded"],
+        if not generation_error and not retrieval_error:
+            ragas_records.append(
+                RagasEvaluationRecord(
+                    case_id=case.id,
+                    question=case.question,
+                    response=answer.answer,
+                    reference_answer=case.reference_answer,
+                    retrieval_results=tuple(evidence),
+                    status=answer.status,
+                    deterministic_grounded=result["grounded"],
+                )
             )
-        )
 
     report = {
+        "status": "incomplete" if any(r["generation_error_type"] or r["retrieval_error_type"] for r in case_results) else "completed",
+        "infrastructure_errors": sum(bool(r["generation_error_type"] or r["retrieval_error_type"]) for r in case_results),
         "configuration": name,
         "metrics": _pipeline_metrics(case_results, cases),
         "categories": _pipeline_categories(case_results),
@@ -376,6 +392,42 @@ def warm_up_pipeline(
         return
     evidence = retriever.search(case.question, top_k=top_k)
     generation_service.answer(case.question, evidence)
+
+
+def _retrieval_error_case_result(
+    case: BenchmarkCase, error_type: str, retrieval_latency: float, total_latency: float,
+) -> dict[str, Any]:
+    """Record an operational failure without generation or semantic scoring."""
+    return {
+        "case_id": case.id,
+        "category": case.category,
+        "answerable": case.answerable,
+        "expected_status": case.expected_status,
+        "actual_status": "error",
+        "status_correct": None,
+        "retrieved_chunk_ids": [],
+        "final_evidence_chunk_ids": [],
+        "final_selected_unit_ids": [],
+        "final_evidence_provenance_source": "retrieval_failed",
+        "final_evidence": [],
+        "unresolved_final_evidence_chunk_ids": [],
+        "citation_chunk_ids": [],
+        "citation_checks": [],
+        "citation_check_details": [],
+        "citations_valid": None,
+        "citation_evidence_match": None,
+        "citation_complete": None,
+        "grounded": None,
+        "expected_terms_match": None,
+        "retrieval_latency_seconds": retrieval_latency,
+        "generation_latency_seconds": 0.0,
+        "total_latency_seconds": total_latency,
+        "failure_type": "retrieval_error",
+        "retrieval_error_type": error_type,
+        "generation_error_type": None,
+        "evidence_selection_seconds": 0.0,
+        "evidence_selected_count": 0,
+    }
 
 
 def classify_retrieval_failure(
@@ -443,17 +495,34 @@ def _pipeline_case_result(
     retrieval_error: str | None,
     generation_error: str | None,
     top_k: int,
+    authority_catalog=None,
+    generation_diagnostics: GenerationDiagnostics | None = None,
 ) -> dict[str, Any]:
     retrieved_ids = [result.chunk_id for result in evidence]
-    evidence_by_id = {result.chunk_id: result for result in evidence}
+    # The production trace is the allowlist, not the authority catalog. Catalog
+    # membership alone never establishes that a chunk entered this query's path.
+    final_ids = (list(generation_diagnostics.selected_chunk_ids)
+                 if generation_diagnostics and generation_diagnostics.selected_chunk_ids
+                 else retrieved_ids)
+    final_id_set = set(final_ids)
+    evidence_by_id = {
+        chunk.chunk_id: chunk for chunk in getattr(authority_catalog, "chunks", ())
+        if chunk.chunk_id in final_id_set
+    }
+    evidence_by_id.update({result.chunk_id: result.chunk for result in evidence
+                           if result.chunk_id in final_id_set})
     citation_ids = [citation.chunk_id for citation in answer.citations]
-    citation_checks = [
-        citation.chunk_id in evidence_by_id
-        and citation.source_filename == evidence_by_id[citation.chunk_id].chunk.source_filename
-        and citation.page_numbers == evidence_by_id[citation.chunk_id].chunk.page_numbers
-        and citation.section_path == evidence_by_id[citation.chunk_id].chunk.section_path
-        for citation in answer.citations
-    ]
+    citation_details = []
+    for citation in answer.citations:
+        chunk = evidence_by_id.get(citation.chunk_id)
+        checks = {
+            "chunk_id": chunk is not None,
+            "source_filename": citation.source_filename == chunk.source_filename if chunk else None,
+            "page_numbers": citation.page_numbers == chunk.page_numbers if chunk else None,
+            "section_path": citation.section_path == chunk.section_path if chunk else None,
+        }
+        citation_details.append({"citation": citation.model_dump(), "checks": checks})
+    citation_checks = [all(item["checks"].values()) for item in citation_details]
     citations_valid = all(citation_checks) if answer.citations else None
     relevant = case.relevant_chunk_ids
     citation_evidence_match = (
@@ -464,7 +533,15 @@ def _pipeline_case_result(
     )
     grounded = None
     if answer.status == "answered" and answer.answer:
-        grounded = answer_is_supported(answer.answer, citation_ids, evidence)
+        if answer.reason == "version_comparison":
+            grounded = comparison_answer_is_supported(case.question, answer, evidence, authority_catalog)
+        else:
+            # Reuse citation validity's resolved allowlist; missing IDs stay excluded.
+            grounding_evidence = [
+                RetrievalResult(rank=rank, chunk_id=chunk_id, score=0.0, chunk=evidence_by_id[chunk_id])
+                for rank, chunk_id in enumerate(final_ids, start=1) if chunk_id in evidence_by_id
+            ] if generation_diagnostics and generation_diagnostics.selected_chunk_ids else evidence
+            grounded = answer_is_supported(answer.answer, citation_ids, grounding_evidence)
     expected_terms_match = None
     if case.expected_terms:
         answer_text = (answer.answer or "").lower()
@@ -480,7 +557,7 @@ def _pipeline_case_result(
         grounded=grounded,
         expected_terms_match=expected_terms_match,
     )
-    if generation_error and failure is None:
+    if generation_error:
         failure = "generation_error"
 
     return {
@@ -488,11 +565,24 @@ def _pipeline_case_result(
         "category": case.category,
         "answerable": case.answerable,
         "expected_status": case.expected_status,
-        "actual_status": answer.status,
-        "status_correct": answer.status == case.expected_status,
+        "actual_status": "error" if generation_error or retrieval_error else answer.status,
+        "status_correct": not (generation_error or retrieval_error) and answer.status == case.expected_status,
         "retrieved_chunk_ids": retrieved_ids,
+        "final_evidence_chunk_ids": final_ids,
+        "final_selected_unit_ids": list(generation_diagnostics.final_selected_unit_ids) if generation_diagnostics else [],
+        "final_evidence_provenance_source": "generation_diagnostics" if generation_diagnostics and generation_diagnostics.selected_chunk_ids else "original_retrieval",
+        "final_evidence": [
+            {"chunk_id": chunk_id,
+             "origin": "original_retrieval" if chunk_id in retrieved_ids else "post_retrieval",
+             "source_filename": evidence_by_id[chunk_id].source_filename,
+             "page_numbers": evidence_by_id[chunk_id].page_numbers,
+             "section_path": evidence_by_id[chunk_id].section_path}
+            for chunk_id in final_ids if chunk_id in evidence_by_id
+        ],
+        "unresolved_final_evidence_chunk_ids": [chunk_id for chunk_id in final_ids if chunk_id not in evidence_by_id],
         "citation_chunk_ids": citation_ids,
         "citation_checks": citation_checks,
+        "citation_check_details": citation_details,
         "citations_valid": citations_valid,
         "citation_evidence_match": citation_evidence_match,
         "citation_complete": citation_complete,
@@ -511,6 +601,9 @@ def _pipeline_metrics(
     results: Sequence[dict[str, Any]],
     cases: Sequence[BenchmarkCase],
 ) -> dict[str, Any]:
+    # Retrieval failed before an answer could be evaluated. Keep model-service
+    # error scoring unchanged; only retrieval exceptions are inapplicable here.
+    results = [result for result in results if not result["retrieval_error_type"]]
     expected_refusals = [result for result in results if result["expected_status"] == "refused"]
     answerable = [result for result in results if result["answerable"]]
     expected_conflicts = [result for result in results if result["expected_status"] == "conflict"]
@@ -558,7 +651,7 @@ def _retrieval_categories(
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for result, case in zip(results, cases, strict=True):
         # Retrieval relevance metrics are undefined for cases with no gold evidence.
-        if case.answerable:
+        if case.answerable and not result["error_type"]:
             grouped[case.category].append(result)
     return {
         category: {
@@ -575,6 +668,8 @@ def _retrieval_categories(
 def _pipeline_categories(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for result in results:
+        if result["retrieval_error_type"]:
+            continue
         # Pipeline status metrics include refusals; inapplicable claim/citation metrics remain N/A.
         grouped[result["category"]].append(result)
     output: dict[str, Any] = {}

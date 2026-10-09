@@ -55,11 +55,13 @@ class OllamaGenerator:
                 body = json.loads(response.read().decode("utf-8"))
         except socket.timeout as exc:
             raise GenerationError("ollama_timeout") from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, OSError) as exc:
             raise GenerationError("ollama_unavailable") from exc
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, UnicodeError) as exc:
             raise GenerationError("ollama_invalid_response_json") from exc
 
+        if not isinstance(body, dict):
+            raise GenerationError("ollama_invalid_response_json")
         generated = body.get("response")
         if not isinstance(generated, str) or not generated.strip():
             raise GenerationError("ollama_empty_response")
