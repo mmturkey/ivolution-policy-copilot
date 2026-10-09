@@ -16,8 +16,11 @@ C neither scores nor requires rank, lexical question overlap, or an abstention c
 No veto found is not proof of relevance. Unrelated/wrong-rule selections without concrete conflicts can pass C.
 Question splitting and explicit mismatch detection are bounded heuristics.
 
-## Misclassifications
+## Misclassification Counts
 
-- A_lexical: SYN-REL-02, SYN-REL-03, SYN-REL-04, SYN-REL-13, SYN-REL-14, SYN-REL-15, SYN-REL-16, SYN-REL-17, SYN-REL-18, SYN-REL-19, SYN-REL-23, SYN-REL-24, SYN-REL-29
-- B_lead_rank: SYN-REL-27, SYN-REL-28, SYN-REL-29
-- C_veto_only: SYN-REL-13, SYN-REL-14, SYN-REL-20, SYN-REL-21, SYN-REL-23, SYN-REL-24
+- A_lexical: 13 cases.
+- B_lead_rank: 3 cases.
+- C_veto_only: 6 cases.
+
+Individual benchmark identifiers are omitted from this public summary. These are
+historical experiment counts, not a new evaluation of the current guard.

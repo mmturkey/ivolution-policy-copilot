@@ -1,5 +1,8 @@
 # Privacy-Safe Tail Diagnostic
 
+Run commands from the repository root. The example private chunk JSONL must be
+created by local ingestion first; it does not ship with the repository.
+
 This is an observational tool, not a filter. It now describes the revised English
 structural filter, without changing generation, grounding, authority, or relevance.
 It loads existing local JSONL records; it does not run Docling, OCR, models,
@@ -8,7 +11,7 @@ retrieval, generation, or a benchmark.
 ## Run Yourself Locally
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 .\.venv\Scripts\python.exe scripts/diagnose_tail_chunks.py `
   --chunks-file evaluation/private/real_chunks.jsonl
 ```
@@ -50,7 +53,10 @@ but can themselves be sensitive; keep any saved output local and outside Git.
   diagnostic heuristics, not authorization to remove anything.
 - `content_type` and existing exclusion reasons are mapped to allowlisted names;
   arbitrary values are never copied into output. Character/line counts are counts only.
-- For HR-016, PRD-010, TEC-010 basenames, `known_arabic_document` is true and
+- Callers can explicitly supply `diagnose_tail_chunks(chunks, known_arabic_documents=["synthetic-arabic.pdf"])`.
+  Basenames are matched exactly, without case sensitivity; no corpus-specific IDs are embedded.
+  The CLI uses the default empty override list and document-wide language detection.
+  For configured basenames, `known_arabic_document` is true and
   `positional_exclusion_allowed` is always false. If the current detector nevertheless
   infers English, `positional_safety_warning` exposes that discrepancy without changing
   production decisions. Other Arabic/mixed documents also disallow positional exclusion.
@@ -68,8 +74,8 @@ A contextual heading, an OCR variation, extra punctuation, or mixed prose can ma
 the entire chunk fail. Tables/metadata/non-text guards and unknown language can also
 retain candidates. Shortness, repetition, and EOF position alone never exclude content.
 
-The supplied 0/312 aggregate proves that no records were excluded, not which guard
-caused that outcome. The exact private-corpus cause is unconfirmed until this local
+An aggregate showing zero exclusions proves that no records were excluded, not which guard
+caused that outcome. The exact local-input cause is unconfirmed until this local
 diagnostic's safe output is reviewed. No private input was inspected to develop it.
 
 ## Earlier Proposed Rules (Not Implemented As Described)

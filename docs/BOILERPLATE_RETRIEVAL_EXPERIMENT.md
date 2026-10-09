@@ -1,5 +1,9 @@
 # Opt-in Footer Retrieval Experiment
 
+Run command examples from the repository root. Private benchmark/chunk inputs and
+manual-review CSVs referenced below must be prepared locally and do not ship with
+the repository. Offline retrieval commands require populated model caches.
+
 ## Post-Retrieval Revision
 
 The enabled experiment now defaults to post-retrieval filtering with refill.

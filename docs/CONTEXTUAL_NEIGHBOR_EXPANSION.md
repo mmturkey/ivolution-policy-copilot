@@ -1,5 +1,9 @@
 # Opt-In Contextual Neighbor Expansion
 
+Run command examples from the repository root. The private benchmark, chunk JSONL,
+and completed manual-review CSV referenced below are user-supplied local inputs;
+none ship with the repository. Provision model caches before enabling offline mode.
+
 ## Placement and Invariants
 
 Hybrid retrieval -> optional post-retrieval boilerplate filtering/refill -> existing
@@ -229,7 +233,7 @@ diagnostics only. --check authority does not construct or contact Ollama.
 This command was **not** executed against private inputs during implementation.
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 $env:HF_HUB_OFFLINE='1'
 $env:TRANSFORMERS_OFFLINE='1'
 .\.venv\Scripts\python.exe scripts/diagnose_generation.py `

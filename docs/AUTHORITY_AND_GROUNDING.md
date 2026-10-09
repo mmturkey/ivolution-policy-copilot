@@ -1,5 +1,10 @@
 # Authority and Claim Grounding
 
+Run command examples from the repository root. Files under `evaluation/private/`
+are user-supplied local inputs, not shipped fixtures. Prepare the benchmark and
+ingested chunk JSONL before running these diagnostics; model-backed commands also
+require the [README model setup](../README.md#local-model-prerequisites).
+
 Document metadata is parsed locally from labelled `Document`, `Version`,
 `Effective`, and `Owner` fields or `metadata.document_metadata`. Parsing is
 independent of chunk suffixes. Invalid fields become unavailable, not guessed.
@@ -63,7 +68,7 @@ statuses, booleans, counts, and elapsed seconds. It does not write reports.
 The generation check invokes local Ollama and may be slow.
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 $env:HF_HUB_OFFLINE = '1'
 $env:TRANSFORMERS_OFFLINE = '1'
 

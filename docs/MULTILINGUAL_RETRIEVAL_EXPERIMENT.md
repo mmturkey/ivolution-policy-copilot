@@ -1,5 +1,9 @@
 # Multilingual Retrieval Experiment
 
+Run command examples from the repository root. The private benchmark, chunk JSONL,
+and completed review CSV in the user-run examples are local prerequisites, not
+shipped files. Download the required models before enabling offline mode.
+
 ## Scope
 
 Dedicated opt-in retrieval-only CLI. Production dense/reranker defaults are unchanged.
@@ -41,7 +45,7 @@ matches the official file:
 Prepare trusted public model files only (no documents are sent):
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 .\.venv\Scripts\python.exe scripts/download_multilingual_models.py
 .\.venv\Scripts\python.exe scripts/download_multilingual_models.py --download --model BAAI/bge-m3
 ```
@@ -262,7 +266,7 @@ notes, contexts, filenames, absolute paths or environment secrets are serialized
 Argument errors and exceptions are sanitized without echoing their input.
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 $env:HF_HUB_OFFLINE='1'
 $env:TRANSFORMERS_OFFLINE='1'
 .\.venv\Scripts\python.exe scripts/evaluate_multilingual_retrieval.py `

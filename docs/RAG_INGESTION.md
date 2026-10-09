@@ -15,7 +15,7 @@ local PDF paths
 
 ## Dependencies
 
-- `docling[chunking]`: PDF conversion, OCR-aware parsing, table structure extraction, and chunking.
+- `docling==2.130.0` and `sentence-transformers==5.1.1`, as pinned in `requirements.txt`: PDF conversion, parsing, table structure extraction, and tokenizer-backed chunking.
 - A local OCR backend:
   - Default: `tesseract_cli`, which requires the Tesseract binary installed on the machine.
   - Alternatives exposed by the script: `easyocr` or `rapidocr`.
@@ -26,40 +26,45 @@ Remote Docling services are disabled in the converter.
 
 When table structure extraction is enabled from the CLI, `PdfPipelineOptions.artifacts_path` points to the local `models/` directory by default. The `models/` directory is ignored by git and must not be committed.
 
+Follow the [README model prerequisites](../README.md#local-model-prerequisites) to provision layout, accurate TableFormer, OCR, and tokenizer assets. Disabling OCR or table structure does not eliminate layout/tokenizer requirements. The real CLI integration tests require local weights and are distinct from the mocked unit tests.
+
 ## Run
 
+Run from the repository root. The PDF filenames below are placeholders for files
+you supply in the ignored input directory; no such documents ship with the repository.
+
 ```powershell
-python scripts/ingest_documents.py path\to\manual.pdf --output artifacts\ingestion\chunks.jsonl
+python scripts/ingest_documents.py local_documents/POLICY-001.pdf --output artifacts/ingestion/chunks.jsonl
 ```
 
 For a different local OCR backend:
 
 ```powershell
-python scripts/ingest_documents.py path\to\scan.pdf --ocr-backend rapidocr
+python scripts/ingest_documents.py local_documents/DOC-EXAMPLE.pdf --ocr-backend rapidocr
 ```
 
 Ordinary Docling OCR mode is the default. Full-page OCR is explicit:
 
 ```powershell
-python scripts/ingest_documents.py path\to\scan.pdf --ocr-backend rapidocr --full-page-ocr
+python scripts/ingest_documents.py local_documents/DOC-EXAMPLE.pdf --ocr-backend rapidocr --full-page-ocr
 ```
 
 For native PDFs where OCR is unnecessary:
 
 ```powershell
-python scripts/ingest_documents.py path\to\native.pdf --disable-ocr --disable-table-structure
+python scripts/ingest_documents.py local_documents/DOC-EXAMPLE.pdf --disable-ocr --disable-table-structure
 ```
 
 If Docling table-structure model artifacts are not available locally, table extraction can still run as text/table-labeled chunks with:
 
 ```powershell
-python scripts/ingest_documents.py path\to\table.pdf --disable-ocr --disable-table-structure
+python scripts/ingest_documents.py local_documents/DOC-EXAMPLE.pdf --disable-ocr --disable-table-structure
 ```
 
 With local TableFormer artifacts available:
 
 ```powershell
-python scripts/ingest_documents.py path\to\table.pdf --disable-ocr
+python scripts/ingest_documents.py local_documents/DOC-EXAMPLE.pdf --disable-ocr
 ```
 
 ## Verify Metadata
@@ -74,7 +79,7 @@ Open `artifacts/ingestion/chunks.jsonl` and inspect each JSON object:
 - `metadata.chunk_index`: stable order within the source document.
 - `metadata.tables`: structured table headers, rows, row records, and dimensions.
 
-The tests use synthetic PDF files and fake Docling objects so we can verify our metadata normalization without using private documents.
+Unit tests use fake Docling objects. The CLI integration tests generate synthetic PDFs and run real Docling/OCR with local model assets. Neither suite uses private documents; see the [README test split](../README.md#run-tests) before running the full suite on a clean checkout.
 
 ## OCR Mode Notes
 

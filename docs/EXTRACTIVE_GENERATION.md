@@ -130,41 +130,29 @@ remains intact):
 Docker configuration, and dependencies were not changed. The pre-existing
 `docs/EVALUATION_RESULTS.md` modification was neither read nor altered. No commit.
 
-## Safe Six-Case Local Diagnostic
+## Selected-Case Local Diagnostic
 
-The following is for the user to run, not part of automated tests. It selects the
-three previously named false-refusal controls, one other multi-evidence answerable
-case and two expected refusals from category/status/ID metadata only. It neither
-prints question text nor chooses cases by their contents. It stops if that balanced
-set cannot be formed. No full benchmark, ingestion, or OCR is invoked.
+The benchmark and chunk JSONL paths below are user-supplied ignored files. They
+do not ship with the repository. Provision local model caches and Ollama first.
+
+The following is a local command template, not part of automated tests. Replace
+`CASE-EXAMPLE` with an ID from your own locally prepared benchmark. Repeat
+`--case-id` to include additional cases, such as answerable cases, a multi-evidence
+case, and refusal controls. The diagnostic prints controlled metadata rather than
+question text. It does not run ingestion or OCR.
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root after preparing local inputs and model caches.
 $env:HF_HUB_OFFLINE='1'
 $env:TRANSFORMERS_OFFLINE='1'
 $env:OLLAMA_TIMEOUT_SECONDS='300'
-$ids = @'
-from app.evaluation import load_benchmark_jsonl
-try:
-    cases = sorted(load_benchmark_jsonl("evaluation/private/benchmark.jsonl"), key=lambda c: c.id)
-    seeds = {"Q012", "Q014", "Q015"}
-    positives = [c for c in cases if c.id in seeds and c.answerable and c.expected_status == "answered"]
-    extra = [c for c in cases if c.id not in seeds and c.answerable and c.expected_status == "answered" and (c.category == "multi_chunk" or len(c.required_chunk_ids) > 1)][:1]
-    controls = [c for c in cases if not c.answerable and c.expected_status == "refused"][:2]
-    assert len(positives) == 3 and len(extra) == 1 and len(controls) == 2
-    print("\n".join(c.id for c in positives + extra + controls))
-except Exception:
-    raise SystemExit("Balanced metadata selection unavailable.") from None
-'@ | .\.venv\Scripts\python.exe -
-if ($LASTEXITCODE -ne 0) { throw 'Diagnostic selection stopped.' }
-$caseArgs = @($ids | ForEach-Object { '--case-id'; $_ })
 .\.venv\Scripts\python.exe scripts/diagnose_generation.py `
   --benchmark evaluation/private/benchmark.jsonl `
   --chunks-file evaluation/private/real_chunks.jsonl `
   --check generation --generation-mode extractive --retrieval-config rrf_rerank `
   --top-k 12 --retrieval-depth 20 --evidence-statements 6 `
   --ollama-base-url http://localhost:11434 `
-  --ollama-model llama3:8b-instruct-q4_K_M @caseArgs
+  --ollama-model llama3:8b-instruct-q4_K_M --case-id CASE-EXAMPLE
 ```
 
 No private evaluation or Ollama run was performed while implementing this change.

@@ -1,6 +1,6 @@
 # Final Evaluation Guide
 
-This guide explains how to create and run the final 30-40 question benchmark locally. Benchmark development must not upload document text, questions, answers, chunks, or model prompts to any external service.
+This guide explains how to prepare and reproduce a 30-40 question benchmark locally. The submitted [frozen final results](EVALUATION_RESULTS.md) use 35 cases; they were not rerun during submission cleanup. Benchmark development must not upload document text, questions, answers, chunks, or model prompts to any external service.
 
 ## Privacy Layout
 
@@ -13,9 +13,11 @@ evaluation/results/                            ignored detailed results
 docs/EVALUATION_RESULTS.md                     optional aggregate-only report
 ```
 
-Only `.gitkeep` is tracked under `evaluation/private/` and `evaluation/results/`. Never place a real benchmark in `evaluation/examples/`.
+Only `.gitkeep` is tracked under `evaluation/private/` and `evaluation/results/`. Benchmark JSONL, ingested chunks, and result files under these paths must be prepared or generated locally; they do not ship with the repository. Never place a real benchmark in `evaluation/examples/`.
 
-The detailed JSON output contains case IDs and retrieved/cited chunk IDs, but never automatically copies questions, answers, notes, source text, filenames, or source paths. Keep it ignored because identifiers can still be sensitive. A Markdown report is created only when `--sanitized-report` is explicitly supplied and contains aggregate metrics and fixed failure categories only.
+Command examples use generic local filenames `benchmark.jsonl` and `chunks.jsonl`. Supply your own ignored files and pass their actual paths; these names do not identify or ship the measured private corpus.
+
+Detailed JSON contains case IDs, retrieved/cited chunk IDs, final-evidence metadata, and citation-check details, including source filenames, pages, and section paths. It omits question/answer text and source text, but its identifiers and metadata can still be sensitive: keep it ignored and do not publish it. A Markdown report is created only when `--sanitized-report` is explicitly supplied and contains aggregate metrics and fixed failure categories only.
 
 ## Recommended Composition
 
@@ -39,14 +41,14 @@ Each line is one JSON object:
 
 ```json
 {
-  "id": "Q001",
+  "id": "CASE-EXAMPLE",
   "category": "factual",
   "question": "A manually authored local question",
   "answerable": true,
   "expected_status": "answered",
   "reference_answer": "A concise manually verified reference",
-  "required_chunk_ids": ["manually-verified-chunk-id"],
-  "acceptable_chunk_ids": ["alternative-valid-chunk-id"],
+  "required_chunk_ids": ["DOC-EXAMPLE-CHUNK"],
+  "acceptable_chunk_ids": ["DOC-EXAMPLE-ALTERNATIVE"],
   "expected_terms": ["literal", "terms"],
   "notes": "Private analyst notes"
 }
@@ -92,7 +94,7 @@ Docling and OCR entirely:
 ```powershell
 python scripts/evaluate_benchmark.py `
   --benchmark evaluation/private/benchmark.jsonl `
-  --chunks-file evaluation/private/real_chunks.jsonl `
+  --chunks-file evaluation/private/chunks.jsonl `
   --mode retrieval
 ```
 
@@ -110,11 +112,11 @@ python scripts/evaluate_benchmark.py `
 It compares BM25, dense retrieval, RRF, and RRF plus cross-encoder reranking. Limit configurations by repeating `--retrieval-config`, for example:
 
 ```powershell
-python scripts/evaluate_benchmark.py --mode retrieval `
+python scripts/evaluate_benchmark.py --synthetic --mode retrieval `
   --retrieval-config bm25 --retrieval-config rrf_rerank
 ```
 
-Retrieval reports include Hit@1/3/5, full required-evidence recall at each K, MRR, mean query latency, p95 query latency, category breakdowns, and sanitized failure counts. Unanswerable cases are excluded from all retrieval Hit@K and MRR denominators.
+Retrieval reports include Hit@1/3/5/10, full required-evidence recall at each K, MRR, mean query latency, p95 query latency, category breakdowns, and sanitized failure counts. The retrieval-only CLI explicitly requests these four cutoffs, including ten candidates, independently of the pipeline `--top-k` option. Unanswerable cases are excluded from all retrieval Hit@K and MRR denominators.
 
 Any-hit means at least one required or acceptable chunk appears within K. Full evidence means every required chunk appears within K. This distinction matters for multi-chunk and conflict questions.
 
@@ -132,7 +134,7 @@ python scripts/evaluate_benchmark.py `
 
 The full pipeline measures status accuracy, refusal recall, false-refusal rate, deterministic groundedness, citation validity, citation evidence match, citation completeness, conflict detection, expected-term match, and retrieval/generation/total latency. One answerable request is used as an unmeasured warm-up before timed cases; index construction is reported separately.
 
-Citation validity asks whether a citation refers to a retrieved chunk and reconstructs its filename, pages, and section metadata. Citation evidence match asks whether that valid citation points to manually assigned gold evidence. A citation can be valid but still be wrong for the question.
+Citation validity checks the final selected-evidence allowlist (the nonempty selected-chunk diagnostic trace when available, otherwise the supplied retrieval evidence) and exact reconstructed filename, page, and section metadata. Catalog membership alone is insufficient. Ordinary-answer grounding uses that same resolved final evidence; version comparisons use the separate authority-aware comparison check. Citation evidence match additionally checks manually assigned gold relevance, while citation completeness requires all required gold evidence. A valid citation can still be irrelevant or incomplete.
 
 Detailed output is written under `evaluation/results/`. The CLI prints aggregate metrics only.
 

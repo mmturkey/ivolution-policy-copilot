@@ -1,5 +1,9 @@
 # Local Private Boilerplate Review
 
+Run commands from the repository root. The example chunk JSONL and benchmark are
+user-supplied local inputs; the CSV and audit report are generated locally. None
+of these private files ship with the repository.
+
 The CSV contains complete chunk text and must remain private. It is Git-ignored;
 the exporter also checks that its output is inside `evaluation/private`, ignored,
 and untracked. It refuses to overwrite an existing review. No review text is
@@ -8,7 +12,7 @@ printed to console. No service receives document content.
 ## Export
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 .\.venv\Scripts\python.exe scripts/export_boilerplate_review.py `
   --chunks-file evaluation/private/real_chunks.jsonl `
   --output evaluation/private/boilerplate_review.csv
@@ -17,7 +21,7 @@ Set-Location 'F:\Projects\rag assignment ivolution'
 Only chunks excluded by the current filter are exported. This includes any
 content-based Arabic exclusions outside the final three chunks. All requested
 columns are included and `manual_decision` starts blank. Export prints a count only;
-it does not assume there will be 95 rows.
+the row count depends on your local inputs.
 
 Personally inspect the local CSV and edit ONLY `manual_decision`:
 
@@ -31,16 +35,16 @@ multiline fields. Import spreadsheet columns as TEXT to avoid automatic conversi
 of IDs/dates and execution of formula-like source text. Full text is intentionally
 preserved, not escaped or shortened. Do not commit, upload, or share this CSV.
 
-## Validate All 95 Decisions
+## Validate All Decisions
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/evaluate_manual_boilerplate_review.py `
   --review-file evaluation/private/boilerplate_review.csv `
-  --chunks-file evaluation/private/real_chunks.jsonl `
-  --expected-count 95
+  --chunks-file evaluation/private/real_chunks.jsonl
 ```
 
-This validates the exact row count, schema, unique IDs, allowed decisions, absence
+To check a known row count, optionally add `--expected-count` with the count returned
+by your export. Validation checks the schema, unique IDs, allowed decisions, absence
 of blanks, and binding to the current candidate contents/metadata. It prints only
 controlled status/reason labels and aggregate counts. It performs no retrieval,
 benchmark evaluation, OCR, or generation. A changed filter/input or edited content

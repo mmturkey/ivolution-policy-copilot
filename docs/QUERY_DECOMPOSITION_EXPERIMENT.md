@@ -1,12 +1,18 @@
 # Bounded Query Decomposition Experiment
 
+Run command examples from the repository root. Examples using `evaluation/private/`
+require a locally prepared benchmark, ingested chunks, and completed manual review;
+these inputs are not shipped. Offline commands require previously provisioned models.
+
 ## Decision
+
+**Final retest: KEEP QUERY DECOMPOSITION OFF.** The later comparison used 17 synthetic cases, separately from the official 35-case benchmark. It found no answer-completeness, status, or refusal improvement; only a minor citation-match change with extra candidates and embedding work. The live Ollama planner failed 4/4 attempts with grammar/runner failures. Those live failures do not establish a viable production latency benefit. Earlier measurements below are historical experiments and must not be pooled with either cohort. No decomposition implementation or default was changed by final submission cleanup.
 
 Implemented as an isolated opt-in retrieval experiment. The measured synthetic
 comparison did **not** improve FullEvidence, so its success criterion was not met.
 Do not enable it in production or recommend adopting it from these results.
 The code and fixtures preserve a reproducible negative result. No private data was
-inspected, no private benchmark or Ollama was run, and no commit was made.
+inspected, no private benchmark or Ollama was run during the original experiment implementation, and no commit was made. The later live-planner retest is summarized above.
 
 Production generation, authority/version resolution, veto-only relevance,
 extractive construction, citation validation, evidence-selection semantics,
@@ -203,7 +209,7 @@ tracked or staged, and no Git commit was created.
 Reproduce the synthetic comparison:
 
 ```powershell
-Set-Location 'F:\Projects\rag assignment ivolution'
+# Run from the repository root.
 $env:HF_HUB_OFFLINE='1'
 $env:TRANSFORMERS_OFFLINE='1'
 .\.venv\Scripts\python.exe scripts/evaluate_query_decomposition.py --synthetic --planner scripted --aggregate-only

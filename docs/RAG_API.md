@@ -44,18 +44,18 @@ RAG_RETRIEVAL_TOP_K=20
 RAG_RERANK_TOP_K=5
 ```
 
-Only loopback Ollama URLs are accepted. The index directory is reserved for later persistence; Milestone 5 keeps indexes in memory.
+Loopback Ollama URLs and the local Compose `ollama` hostname are accepted. Use loopback for host execution; `.env.example` uses the Compose hostname and container paths. The index directory is reserved for later persistence; indexes remain in memory.
 
 ## Authentication
 
-`POST /ingest` and `POST /query` require `X-API-Key`. Missing and incorrect keys both return HTTP 401. Comparison uses `secrets.compare_digest`, and keys are never logged or returned. If `RAG_API_KEY` is missing, authenticated endpoints return HTTP 503 rather than accepting an empty key.
+`POST /ingest` and `POST /query` require `X-API-Key`. With a real server key configured, missing and incorrect client keys return HTTP 401. Comparison uses `secrets.compare_digest`, and keys are never logged or returned. If `RAG_API_KEY` is absent, empty, or a recognized placeholder, authenticated endpoints return HTTP 503.
 
 ## Local Ingestion
 
-`POST /ingest` accepts relative PDF paths under `RAG_SOURCE_DIR`:
+`POST /ingest` accepts relative PDF paths under `RAG_SOURCE_DIR`. These placeholder filenames are not shipped documents; supply local files before using the example:
 
 ```json
-{"files":["policies/leave.pdf","manuals/equipment.pdf"]}
+{"files":["POLICY-001.pdf","DOC-EXAMPLE.pdf"]}
 ```
 
 URLs, absolute paths, UNC paths, traversal outside the source root, missing files, and non-PDF extensions are rejected. This is deliberately not a file-upload endpoint.
@@ -75,7 +75,7 @@ Successful responses contain counts and warnings only, never text or paths:
 `POST /query` accepts:
 
 ```json
-{"question":"How many annual leave days do employees receive?"}
+{"question":"<enter a question for your local documents>"}
 ```
 
 Questions must be nonblank and at most 2,000 characters by default. Debug data, scores, embeddings, prompts, and internal paths are not exposed.
@@ -87,10 +87,10 @@ event: status
 data: {"status":"answered"}
 
 event: answer_delta
-data: {"text":"Employees receive 24 annual leave days."}
+data: {"text":"<validated answer text>"}
 
 event: citation
-data: {"chunk_id":"...","source_filename":"leave.pdf","page_numbers":[4],"section_path":["Annual Leave"]}
+data: {"chunk_id":"DOC-EXAMPLE-CHUNK","source_filename":"POLICY-001.pdf","page_numbers":[1],"section_path":["Example section"]}
 
 event: complete
 data: {"reason":"supported"}
@@ -110,11 +110,11 @@ Validation responses omit submitted values. Internal exception messages, stack t
 ## Run Locally
 
 ```powershell
-$env:RAG_API_KEY = "your-local-secret"
+$env:RAG_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
 uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-OpenAPI is available at `/docs`. Keep the development server bound to localhost. Docker networking and process-level persistence belong to the next milestone.
+Use the generated key in client requests. OpenAPI is available at `/docs`. Keep the development server bound to localhost. See [Docker deployment](DOCKER_DEPLOYMENT.md) for Compose networking; retrieval state still needs rebuilding after a process restart.
 
 Optional synthetic end-to-end check:
 
