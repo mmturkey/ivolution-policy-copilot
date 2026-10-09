@@ -1,6 +1,6 @@
 # Final Evaluation Guide
 
-This guide explains how to prepare and reproduce a 30-40 question benchmark locally. The submitted [frozen final results](EVALUATION_RESULTS.md) use 35 cases; they were not rerun during submission cleanup. Benchmark development must not upload document text, questions, answers, chunks, or model prompts to any external service.
+This guide explains how to prepare and reproduce a 30-40 question benchmark locally. The submitted [final retest results](EVALUATION_RESULTS.md) use 35 cases and include the answerability/table-regression correction. Documentation and commit preparation did not rerun that benchmark. Benchmark development must not upload document text, questions, answers, chunks, or model prompts to any external service.
 
 ## Privacy Layout
 
