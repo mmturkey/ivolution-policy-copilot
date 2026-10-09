@@ -13,6 +13,7 @@ __pycache__
 
 data
 local_documents
+!local_documents/.gitkeep
 artifacts
 outputs
 extracted
@@ -24,12 +25,21 @@ indexes
 logs
 evals
 evaluation
+evaluation/private
+evaluation/results
 reports
 benchmarks
 models
 model_cache
 hf_cache
 .cache
+frontend/node_modules
+frontend/dist
+frontend/playwright-report
+frontend/test-results
+frontend/.cache
+frontend/.env
+frontend/.env.*
 
 tests
 scripts

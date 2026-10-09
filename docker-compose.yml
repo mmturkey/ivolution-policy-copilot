@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
     expose:
       - "11434"
     volumes:
@@ -17,6 +18,44 @@ services:
       retries: 12
       start_period: 20s
 
+  ollama-model-init:
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3:8b-instruct-q4_K_M}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        until ollama list >/dev/null 2>&1; do
+          sleep 2
+        done
+        if ollama show "$$OLLAMA_MODEL" >/dev/null 2>&1; then
+          echo "Configured Ollama model is already available."
+        else
+          pull_started=$$(date +%s)
+          echo "Model download started at $$(date -u +%FT%TZ)."
+          ollama pull "$$OLLAMA_MODEL"
+          echo "Model download completed in $$(( $$(date +%s) - pull_started )) seconds."
+        fi
+        warmup_started=$$(date +%s)
+        echo "Model warmup started at $$(date -u +%FT%TZ)."
+        if ! warmup_response=$$(timeout 600s ollama run --keepalive "$$OLLAMA_KEEP_ALIVE" "$$OLLAMA_MODEL" "Reply with exactly OK." 2>/tmp/ollama-warmup-error.log); then
+          cat /tmp/ollama-warmup-error.log >&2
+          echo "Model warmup failed; API startup remains blocked." >&2
+          exit 1
+        fi
+        if [ -z "$$warmup_response" ]; then
+          echo "Model warmup returned an empty response; API startup remains blocked." >&2
+          exit 1
+        fi
+        echo "Model warmup response: $$warmup_response"
+        echo "Model warmup completed in $$(( $$(date +%s) - warmup_started )) seconds; keep-alive=$$OLLAMA_KEEP_ALIVE."
+
   rag-api:
     build:
       context: .
@@ -25,17 +64,20 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+      ollama-model-init:
+        condition: service_completed_successfully
     env_file:
       - .env
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3:8b-instruct-q4_K_M}
       RAG_SOURCE_DIR: /app/data/source
       RAG_INDEX_DIR: /tmp/rag-indexes
       RAG_MODEL_DIR: /app/models
       HF_HUB_DISABLE_TELEMETRY: "1"
       DO_NOT_TRACK: "1"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./local_documents:/app/data/source:ro
       - rag_model_cache:/home/rag/.cache
@@ -51,7 +93,7 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+        - "import json, sys, urllib.request; health = json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)); sys.exit(0 if health.get('api') == 'ok' and health.get('ollama') == 'ok' and health.get('model') == 'available' and health.get('status') == 'ok' else 1)"
       interval: 15s
       timeout: 6s
       retries: 8

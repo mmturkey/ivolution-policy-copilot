@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.13-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,15 +8,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN addgroup --system rag && adduser --system --ingroup rag --home /home/rag rag
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgl1 libglib2.0-0t64 && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN addgroup --system rag && adduser --system --ingroup rag --home /home/rag rag && \
+    mkdir -p /home/rag/.cache && \
+    chown rag:rag /home/rag/.cache
 
 COPY requirements.txt ./
+# Docling 2.130 requires PP_OCRV6_LANGS, which RapidOCR 3.10.0 removed.
 RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install \
         --index-url https://pypi.org/simple \
         --extra-index-url https://download.pytorch.org/whl/cpu \
         torch==2.14.1+cpu torchvision==0.29.1+cpu && \
-    python -m pip install -r requirements.txt && \
+    python -m pip install -r requirements.txt rapidocr==3.9.2 && \
     python -m pip check
 
 COPY --chown=rag:rag app ./app
