@@ -1,3 +1,4 @@
+from app.generation.ollama import GenerationError
 """Synthetic ID-only generation contracts; no model loading or external calls."""
 import json
 
@@ -92,16 +93,17 @@ def test_table_row_preserves_headers_values_and_original_table_context():
     {"status": "answered"},
 ])
 def test_invalid_contract_fails_closed_without_repair_or_content_echo(payload):
-    answer, generator, trace = run(synthetic_evidence("Employees receive leave."), raw=json.dumps(payload))
-    assert answer.status == "refused" and answer.answer is None and answer.citations == []
-    assert len(generator.prompts) == trace.generation_calls == 1
-    assert not trace.repair_attempted
-    assert "SYNTHETIC_INJECTED" not in answer.model_dump_json()
+    if payload == {"status": "answered", "evidence_ids": ["E8"]}:
+        answer, _, _ = run(synthetic_evidence("Employees receive leave."), raw=json.dumps(payload))
+        assert answer.status == "refused" and answer.reason == "invalid_evidence_selection"
+    else:
+        with pytest.raises(GenerationError, match="malformed_model_output"):
+            run(synthetic_evidence("Employees receive leave."), raw=json.dumps(payload))
 
 
 def test_malformed_json_is_sanitized():
-    answer, _, _ = run(synthetic_evidence("Employees receive leave."), raw="SYNTHETIC_SECRET_INVALID_JSON")
-    assert answer.status == "refused" and answer.reason == "malformed_model_output"
+    with pytest.raises(GenerationError, match="malformed_model_output"):
+        run(synthetic_evidence("Employees receive leave."), raw="SYNTHETIC_SECRET_INVALID_JSON")
 
 
 def test_refusal_is_preserved_despite_high_ranked_evidence():
@@ -133,7 +135,8 @@ def test_extractive_default_and_freeform_explicit_experimental_mode():
     assert OllamaGenerator(generation_mode="freeform").output_schema is ModelGeneration
     items = synthetic_evidence("Employees receive leave.")
     prose = ModelGeneration(status="answered", answer=items[0].chunk.text, citation_chunk_ids=[items[0].chunk_id]).model_dump_json()
-    assert run(items, raw=prose)[0].status == "refused"
+    with pytest.raises(GenerationError, match="malformed_model_output"):
+        run(items, raw=prose)
     service = GroundedGenerationService(ScriptedGenerator(prose), generation_mode="freeform")
     assert service.answer("Leave?", items).status == "answered"
 
@@ -190,7 +193,8 @@ def test_sanitized_model_failure_preserves_api_unavailable_reason():
         def generate(self, prompt):
             raise GenerationError("ollama_timeout")
     service = GroundedGenerationService(Unavailable(), evidence_selector=StatementEvidenceSelector(FixedOrderScorer()))
-    assert service.answer("Leave?", synthetic_evidence("Employees receive leave.")).reason == "ollama_timeout"
+    with pytest.raises(GenerationError, match="ollama_timeout"):
+        service.answer("Leave?", synthetic_evidence("Employees receive leave."))
 
 
 def test_ollama_adapter_uses_id_only_schema_without_contacting_server(monkeypatch):

@@ -212,8 +212,15 @@ def test_failed_retry_stops_at_two_and_trace_never_exposes_errors(repair_output)
     items = evidence("Employees receive annual leave.")
     generator = Generator([output("Staff obtain yearly leave.", [items[0].chunk_id]), repair_output])
     trace = GenerationDiagnostics()
-    result = GroundedGenerationService(generator, generation_mode="freeform").answer("Synthetic policy?", items, diagnostics=trace)
-    assert result.status == "refused" and trace.generation_calls == 2
+    from app.generation.ollama import GenerationError
+    service = GroundedGenerationService(generator, generation_mode="freeform")
+    if isinstance(repair_output, Exception) or repair_output == "not valid json":
+        with pytest.raises(GenerationError):
+            service.answer("Synthetic policy?", items, diagnostics=trace)
+    else:
+        result = service.answer("Synthetic policy?", items, diagnostics=trace)
+        assert result.status == "refused"
+    assert trace.generation_calls == 2
     assert "SYNTHETIC-SECRET" not in json.dumps(asdict(trace))
 
 
@@ -246,9 +253,10 @@ def test_privacy_safe_diagnostic_records_rewrite_initial_and_final_reasons():
     assert set(asdict(GenerationDiagnostics())) == {
         "repair_attempted", "repair_type", "repair_eligibility_reason", "initial_grounding_reason",
         "final_grounding_reason", "generation_calls", "evidence_selection_seconds", "evidence_candidate_count",
-        "evidence_selected_count", "evidence_excluded_count", "selected_chunk_ids",
+        "evidence_selected_count", "evidence_excluded_count", "selected_chunk_ids", "final_selected_unit_ids",
         "seed_chunk_ids", "expanded_chunk_ids", "neighbor_added_count",
         "neighbor_skipped_boilerplate_count", "neighbor_skipped_boundary_count",
         "neighbor_skipped_metadata_count", "deduplicated_count",
         "neighbor_expansion_seconds", "deduplicated_statement_count",
     }
+    assert record["final_selected_unit_ids"] == ()

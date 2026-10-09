@@ -89,13 +89,13 @@ def test_negative_answer_to_yes_no_question_is_not_opposite_rule_mismatch():
     assert result.status == "answered"
 
 
-def test_unrelated_selection_without_concrete_mismatch_is_an_explicit_known_false_positive():
+def test_concrete_topic_mismatch_rejects_former_known_false_positive():
     items = synthetic_evidence("The cafeteria serves lunch at noon.")
     question = "What dental insurance is available?"
     units = extract_evidence_units(items)
-    assert selection_is_relevant(question, units, units)
+    assert not selection_is_relevant(question, units, units)
     result, _ = answer(question, items)
-    assert result.status == "answered"  # No hidden lexical/rank/abstention fallback.
+    assert result.status == "refused" and result.reason == "topic_anchor_mismatch"
 
 
 def test_explicit_model_refusal_is_never_overridden():

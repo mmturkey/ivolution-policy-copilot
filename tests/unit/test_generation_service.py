@@ -10,6 +10,7 @@ from app.generation.grounding import (
 from app.ingestion.documents import DocumentChunk
 from app.generation.models import ModelGeneration
 from app.generation.service import GroundedGenerationService
+from app.generation.ollama import GenerationError
 from app.generation.synthetic import build_generation_corpus
 from app.retrieval.models import RetrievalResult
 
@@ -202,19 +203,15 @@ def test_table_derived_answer_is_supported():
 def test_malformed_model_output_is_handled_safely():
     service = GroundedGenerationService(StaticGenerator("not json"), generation_mode="freeform")
 
-    answer = service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
-
-    assert answer.status == "refused"
-    assert answer.reason == "malformed_model_output"
+    with pytest.raises(GenerationError, match="malformed_model_output"):
+        service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
 
 
 def test_generator_failure_is_handled_explicitly():
     service = GroundedGenerationService(StaticGenerator(TimeoutError("local_timeout")), generation_mode="freeform")
 
-    answer = service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
-
-    assert answer.status == "refused"
-    assert answer.reason == "local_timeout"
+    with pytest.raises(GenerationError):
+        service.answer("How many leave days?", [_result("hr-leave-2025-0001")])
 
 
 @pytest.mark.parametrize(

@@ -5,6 +5,10 @@ from dataclasses import dataclass, fields
 from typing import Protocol
 
 from app.generation.authority import DocumentAuthorityCatalog
+from app.generation.comparison import comparison_conflict, construct_comparison_answer, expand_comparison_sections, resolve_version_comparison
+from app.generation.intent import detect_query_intent
+from app.generation.relevance import topic_alignment
+from app.generation.coverage import complete_selection
 from app.generation.conflicts import analyze_conflicts
 from app.generation.grounding import (
     GenerationValidationError,
@@ -56,6 +60,7 @@ class GenerationDiagnostics:
     deduplicated_count: int = 0
     neighbor_expansion_seconds: float = 0.0
     deduplicated_statement_count: int = 0
+    final_selected_unit_ids: tuple[str, ...] = ()
 
 
 class GroundedGenerationService:
@@ -98,10 +103,17 @@ class GroundedGenerationService:
         neighbor_expander: ContextualNeighborExpander | None = None,
     ) -> GroundedAnswer:
         trace = GenerationDiagnostics()
-        result = self._answer(question, evidence, authority_catalog=authority_catalog,
-                              semantic_scorer=semantic_scorer, trace=trace,
-                              evidence_selector=evidence_selector or self.evidence_selector,
-                              neighbor_expander=neighbor_expander or self.neighbor_expander)
+        try:
+            result = self._answer(question, evidence, authority_catalog=authority_catalog,
+                                  semantic_scorer=semantic_scorer, trace=trace,
+                                  evidence_selector=evidence_selector or self.evidence_selector,
+                                  neighbor_expander=neighbor_expander or self.neighbor_expander)
+        except GenerationError:
+            trace.final_grounding_reason = "generation_failed"
+            if diagnostics is not None:
+                for field in fields(trace):
+                    setattr(diagnostics, field.name, getattr(trace, field.name))
+            raise
         if trace.final_grounding_reason == "not_applicable":
             if result.status == "conflict":
                 trace.final_grounding_reason = "conflict"
@@ -120,7 +132,15 @@ class GroundedGenerationService:
         if trace.generation_calls >= 2:
             raise RuntimeError("generation_call_limit")
         trace.generation_calls += 1
-        return self.generator.generate(prompt)
+        try:
+            output = self.generator.generate(prompt)
+            if not isinstance(output, str) or not output.strip():
+                raise GenerationError("malformed_model_output")
+            return output
+        except GenerationError:
+            raise
+        except Exception as exc:
+            raise GenerationError("generation_failed") from exc
 
     def _answer(
         self,
@@ -140,7 +160,8 @@ class GroundedGenerationService:
             return _refusal("insufficient_evidence")
 
         catalog = authority_catalog or self.authority_catalog
-        authority = catalog.resolve(question, evidence)
+        comparison = self.generation_mode == "extractive" and detect_query_intent(question).comparison
+        authority = resolve_version_comparison(question, evidence, catalog) if comparison else catalog.resolve(question, evidence)
         if authority.status == "conflict":
             return GroundedAnswer(
                 status="conflict",
@@ -150,8 +171,15 @@ class GroundedGenerationService:
             )
         generation_evidence = authority.evidence
         if not generation_evidence:
-            return _refusal("insufficient_evidence")
-        if neighbor_expander is not None:
+            return _refusal("insufficient_comparison_evidence" if comparison else "insufficient_evidence")
+        if comparison and evidence_selector is not None:
+            generation_evidence = expand_comparison_sections(question, authority, catalog,
+                excluded_chunk_ids=getattr(evidence_selector, "excluded_chunk_ids", ()))
+        required_scopes = {item.chunk.metadata["comparison_scope"] for item in generation_evidence} if comparison else set()
+        scope_families = {item.chunk.metadata["comparison_scope"]: item.chunk.metadata["comparison_family"]
+                          for item in generation_evidence} if comparison else {}
+        # Generic single-version neighbor expansion is unchanged.
+        if neighbor_expander is not None and not comparison:
             expansion = neighbor_expander.expand(question, generation_evidence, catalog)
             generation_evidence = expansion.evidence
             details = expansion.diagnostics
@@ -164,7 +192,7 @@ class GroundedGenerationService:
             trace.neighbor_expansion_seconds = details.expansion_seconds
             if not generation_evidence:
                 return _refusal("insufficient_evidence")
-        conflict = analyze_conflicts(question, generation_evidence, resolve_authority=False)
+        conflict = comparison_conflict(question, generation_evidence) if comparison else analyze_conflicts(question, generation_evidence, resolve_authority=False)
 
         if conflict and conflict.status == "conflict":
             try:
@@ -197,7 +225,7 @@ class GroundedGenerationService:
         pack = None
         if evidence_selector is not None:
             # Resolve/filter the full candidate pool before any relevance selection.
-            authoritative = select_repair_evidence(question, generation_evidence, catalog)
+            authoritative = generation_evidence if comparison else select_repair_evidence(question, generation_evidence, catalog)
             try:
                 pack = evidence_selector.select(question, authoritative, deduplicate_statements=True) if neighbor_expander is not None else evidence_selector.select(question, authoritative)
             except Exception:
@@ -218,25 +246,38 @@ class GroundedGenerationService:
                 trace.final_grounding_reason = "evidence_selection_required"
                 return _refusal("evidence_selection_required")
             try:
-                raw_output = self._generate(build_extractive_prompt(question, pack.units), trace)
-                selected = select_evidence_ids(raw_output, pack.units)
+                # The selector's plan owns requirements and representative IDs all
+                # the way through prompt mapping and deterministic completion.
+                raw_output = self._generate(build_extractive_prompt(question, pack.units,
+                    coverage_groups=pack.coverage_groups, coverage_plan=pack.coverage_plan), trace)
+                selected = select_evidence_ids(raw_output, pack.units, coverage_plan=pack.coverage_plan)
+                # Only the model-selected units can establish topic representation;
+                # unselected candidates and completeness must not rescue a mismatch.
+                if selected and topic_alignment(question, selected) is False:
+                    trace.final_grounding_reason = "topic_anchor_mismatch"
+                    return _refusal("topic_anchor_mismatch")
                 if selected and not evidence_selector.selection_is_relevant(question, selected, pack):
                     trace.final_grounding_reason = "irrelevant_evidence_selection"
                     return _refusal("irrelevant_evidence_selection")
-                result = construct_extractive_answer(
-                    selected, generation_evidence, min_token_overlap=self.min_token_overlap,
-                    reason=authority.reason if authority.status == "selected" else "supported",
-                )
+                selected = complete_selection(selected, pack, is_relevant=lambda units:
+                    evidence_selector.selection_is_relevant(question, units, pack))
+                trace.final_selected_unit_ids = tuple(unit.unit_id for unit in selected)
+                if comparison:
+                    result = construct_comparison_answer(selected, generation_evidence,
+                        min_token_overlap=self.min_token_overlap, required_scopes=required_scopes,
+                        scope_families=scope_families)
+                else:
+                    result = construct_extractive_answer(
+                        selected, generation_evidence, min_token_overlap=self.min_token_overlap,
+                        reason=authority.reason if authority.status == "selected" else "supported",
+                    )
             except GenerationValidationError as exc:
+                if str(exc) == "malformed_model_output":
+                    raise GenerationError("malformed_model_output") from exc
                 trace.final_grounding_reason = str(exc)
                 return _refusal(str(exc))
-            except GenerationError as exc:
-                reason = str(exc) if str(exc) in {"ollama_timeout", "ollama_unavailable", "ollama_invalid_response_json", "ollama_empty_response"} else "generation_failed"
-                trace.final_grounding_reason = "generation_failed"
-                return _refusal(reason)
-            except Exception:
-                trace.final_grounding_reason = "generation_failed"
-                return _refusal("generation_failed")
+            except GenerationError:
+                raise
             trace.initial_grounding_reason = "supported" if result.status == "answered" else "model_refused"
             trace.final_grounding_reason = trace.initial_grounding_reason
             return result
@@ -259,13 +300,9 @@ class GroundedGenerationService:
             )
 
         except GenerationValidationError as exc:
+            if str(exc) == "malformed_model_output":
+                raise GenerationError("malformed_model_output") from exc
             return _refusal(str(exc))
-
-        except Exception as exc:
-            return _refusal(
-                str(exc)
-                or exc.__class__.__name__
-            )
 
         if model_generation.status == "refused":
             return GroundedAnswer(
@@ -338,16 +375,11 @@ class GroundedGenerationService:
                 )
 
             except GenerationValidationError as exc:
+                if str(exc) == "malformed_model_output":
+                    raise GenerationError("malformed_model_output") from exc
                 trace.final_grounding_reason = "invalid_citation" if str(exc).startswith("unknown_citation:") else "malformed_model_output"
                 return _refusal(
                     "unsupported_answer"
-                )
-
-            except Exception as exc:
-                trace.final_grounding_reason = "generation_failed"
-                return _refusal(
-                    str(exc)
-                    or exc.__class__.__name__
                 )
 
             if repaired_generation.status == "refused":

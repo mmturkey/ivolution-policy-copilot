@@ -12,7 +12,7 @@ from typing import Any, Protocol
 from app.config import Settings
 from app.generation.authority import DocumentAuthorityCatalog
 from app.generation.models import GroundedAnswer
-from app.generation.ollama import OllamaConfig, OllamaGenerator
+from app.generation.ollama import GenerationError, OllamaConfig, OllamaGenerator
 from app.generation.service import GroundedGenerationService
 from app.generation.semantic import EmbeddingSemanticScorer, SemanticSupportScorer
 from app.generation.evidence import StatementEvidenceSelector, selector_for_retriever
@@ -220,15 +220,18 @@ class RagService:
 
         depth = self.settings.generation_candidate_depth if state.evidence_selector else self.settings.rerank_top_k
         evidence = state.retriever.search(normalized, top_k=depth)
-        if state.authority_catalog is not None and isinstance(self._generation_service, GroundedGenerationService):
-            answer = self._generation_service.answer(
-                normalized, evidence, authority_catalog=state.authority_catalog,
-                semantic_scorer=state.semantic_scorer,
-                evidence_selector=state.evidence_selector,
-                neighbor_expander=state.neighbor_expander,
-            )
-        else:
-            answer = self._generation_service.answer(normalized, evidence)
+        try:
+            if state.authority_catalog is not None and isinstance(self._generation_service, GroundedGenerationService):
+                answer = self._generation_service.answer(
+                    normalized, evidence, authority_catalog=state.authority_catalog,
+                    semantic_scorer=state.semantic_scorer,
+                    evidence_selector=state.evidence_selector,
+                    neighbor_expander=state.neighbor_expander,
+                )
+            else:
+                answer = self._generation_service.answer(normalized, evidence)
+        except GenerationError as exc:
+            raise ModelServiceError() from exc
         if answer.status == "refused" and answer.reason in MODEL_FAILURE_REASONS:
             raise ModelServiceError()
         return answer.model_copy(update={"reason": _public_reason(answer)})
