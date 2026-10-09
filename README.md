@@ -37,10 +37,10 @@ python -m pip install -r requirements-dev.txt
 python -m pip check
 ```
 
-`requirements.txt` contains runtime dependencies; `requirements-dev.txt` adds pytest, API test clients, and optional local Ragas evaluation dependencies. Install both for tests. These files pin direct dependencies, not a complete platform-specific lockfile.
+`requirements.txt` contains runtime dependencies; `requirements-dev.txt` includes those runtime requirements and adds pytest, API test clients, and optional local Ragas evaluation dependencies. Including the runtime requirements keeps both sets in the same dependency resolution, so evaluation dependencies cannot replace the ML stack's dependencies with incompatible versions. The commands above install both sets for tests. These files pin direct dependencies, not a complete platform-specific lockfile.
 
 Install a local OCR backend before processing scanned PDFs. The default script option uses `tesseract_cli`, which requires the Tesseract binary on your machine.
-The alternative `--ocr-backend rapidocr` uses RapidOCR supplied through the pinned Docling standard dependencies and the explicitly pinned `onnxruntime`. A host Tesseract installation is not needed for this backend.
+The alternative `--ocr-backend rapidocr` uses the explicitly pinned `rapidocr` and `onnxruntime`. RapidOCR 3.9.2 matches the Docker installation and retains the language-resolution API required by Docling 2.130.0. A host Tesseract installation is not needed for this backend.
 
 ## Local Model Prerequisites
 
