@@ -261,6 +261,9 @@ class GroundedGenerationService:
                     return _refusal("irrelevant_evidence_selection")
                 selected = complete_selection(selected, pack, is_relevant=lambda units:
                     evidence_selector.selection_is_relevant(question, units, pack))
+                if selected and not evidence_selector.selection_answers_question(question, selected, pack):
+                    trace.final_grounding_reason = "insufficient_question_support"
+                    return _refusal("insufficient_question_support")
                 trace.final_selected_unit_ids = tuple(unit.unit_id for unit in selected)
                 if comparison:
                     result = construct_comparison_answer(selected, generation_evidence,

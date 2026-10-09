@@ -122,12 +122,12 @@ def test_four_eligibility_rules_complete_but_no_distractors_added():
 def test_service_completes_eligibility_rules_with_one_call_and_unchanged_grounding():
     pack = eligibility_pack()
     generator = Generator(ids=["E1"])
-    class Selector:
+    class Selector(StatementEvidenceSelector):
         def select(self, question, evidence):
             return pack
         def selection_is_relevant(self, question, selected, supplied):
             return all(unit in supplied.units for unit in selected)
-    service = GroundedGenerationService(generator, evidence_selector=Selector())
+    service = GroundedGenerationService(generator, evidence_selector=Selector(Scorer()))
     answer = service.answer("Who is eligible?", list(pack.evidence))
     assert answer.status == "answered"
     assert len(answer.answer.splitlines()) == 4

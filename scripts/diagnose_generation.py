@@ -61,6 +61,9 @@ class ObservedSelector:
     def selection_is_relevant(self, question, selected, pack):
         return self.selector.selection_is_relevant(question, selected, pack)
 
+    def selection_answers_question(self, question, selected, pack):
+        return self.selector.selection_answers_question(question, selected, pack)
+
     @property
     def excluded_chunk_ids(self):
         return getattr(self.selector, "excluded_chunk_ids", frozenset())

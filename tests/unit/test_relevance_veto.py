@@ -14,13 +14,13 @@ from app.generation.service import GenerationDiagnostics, GroundedGenerationServ
 
 
 def answer(question, items, raw='{"status":"answered","evidence_ids":["E1"]}'):
-    class OneRankingCall(FixedOrderScorer):
+    class RankingAndSupportCalls(FixedOrderScorer):
         calls = 0
         def predict(self, pairs):
             self.calls += 1
-            assert self.calls == 1, "Post-selection guard must not score or tokenize."
+            assert self.calls <= 2, "Only ranking and one question-support batch are allowed."
             return super().predict(pairs)
-    model = OneRankingCall()
+    model = RankingAndSupportCalls()
     generator = ScriptedGenerator(raw)
     service = GroundedGenerationService(generator, evidence_selector=StatementEvidenceSelector(model))
     trace = GenerationDiagnostics()
@@ -30,7 +30,7 @@ def answer(question, items, raw='{"status":"answered","evidence_ids":["E1"]}'):
     return result, trace
 
 
-def test_correct_rank_two_evidence_passes_without_a_second_scoring_call():
+def test_correct_rank_two_evidence_passes_without_rank_one_requirement():
     items = synthetic_evidence("Employees receive 24 days of annual leave.",
                                "Employees receive 24 days of annual leave each year.")
     result, trace = answer("What annual leave do employees receive?", items,

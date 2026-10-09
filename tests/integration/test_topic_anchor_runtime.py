@@ -28,7 +28,9 @@ def observed_query(tmp_path, monkeypatch, data, *, refused=False):
     result = service.query(data.question)
     assert generation.min_token_overlap == .65 and service.settings.evidence_max_statements == 6
     assert not service.settings.neighbor_expansion_enabled
-    assert len(model.prompts) == scorer.calls == 1 and retriever.calls == [12]
+    assert len(model.prompts) == 1 and retriever.calls == [12]
+    assert scorer.calls == (2 if trace.final_grounding_reason in {
+        "supported", "insufficient_question_support"} else 1)
     return result, captured.pack, trace
 
 

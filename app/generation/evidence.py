@@ -304,6 +304,12 @@ class StatementEvidenceSelector:
 
         return selection_is_relevant(question, selected, pack.units)
 
+    def selection_answers_question(self, question: str, selected: Sequence[EvidenceUnit], pack: EvidencePack) -> bool:
+        from app.generation.answerability import selection_answers_question
+
+        return self.selection_is_relevant(question, selected, pack) and selection_answers_question(
+            question, selected, self.scoring_model)
+
     def select(self, question: str, evidence: Sequence[RetrievalResult], *, deduplicate_statements: bool = False) -> EvidencePack:
         started = time.perf_counter()
         candidates = suppress_redundant_fragments(question, focus_table_units(question, extract_evidence_units(evidence)))

@@ -8,6 +8,7 @@ import pytest
 from app.config import Settings
 from app.evaluation import BenchmarkCase
 from app.generation.evidence import selector_for_retriever
+from app.generation.answerability import CONTENT_FREE_RESPONSES
 from app.generation.service import GroundedGenerationService
 from app.ingestion import DocumentChunk, IngestedDocument
 from app.retrieval.models import RetrievalResult
@@ -87,7 +88,8 @@ class Scores:
 
     def predict(self, pairs):
         self.calls += 1
-        return [next((score for phrase, score in self.scores.items() if phrase in text), 10)
+        return [0 if text in CONTENT_FREE_RESPONSES else
+                next((score for phrase, score in self.scores.items() if phrase in text), 10)
                 for _, text in pairs]
 
 
@@ -252,7 +254,7 @@ def test_public_service_carries_planned_coverage_through_prompt_and_final_answer
         if original.required:
             assert group["evidence_ids"] == [ids[key] for key in original.reserved_unit_ids]
     assert answer.status == "answered" and {citation.chunk_id for citation in answer.citations} == data.expected
-    assert scores.calls == len(model.prompts) == 1 and retriever.calls == [12]
+    assert scores.calls == 2 and len(model.prompts) == 1 and retriever.calls == [12]
     assert generation.min_token_overlap == .65 and service.settings.evidence_max_statements == 6
     assert len(pack.units) <= 6
     if name == "broad":

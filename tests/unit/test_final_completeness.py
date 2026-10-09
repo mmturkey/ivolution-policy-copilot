@@ -163,7 +163,7 @@ def test_initial_purpose_only_comparison_produces_three_cited_business_differenc
     assert comparison_answer_is_supported(QUESTION, answer, evidence, service.authority_catalog)
     rows = json.loads(generator.prompts[0].split("EVIDENCE_JSON\n", 1)[1])
     assert len(rows) == 6 and len(generator.prompts) == 1 and service.min_token_overlap == .65
-    assert len(selector.scoring_model.calls) == 1
+    assert len(selector.scoring_model.calls) == 2
     assert all(citation.page_numbers == [2] and citation.section_path for citation in answer.citations)
 
 

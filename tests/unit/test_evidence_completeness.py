@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from app.generation.authority import DocumentAuthorityCatalog
+from app.generation.answerability import CONTENT_FREE_RESPONSES
 from app.generation.comparison import comparison_answer_is_supported, construct_comparison_answer, resolve_version_comparison
 from app.generation.evidence import StatementEvidenceSelector, extract_evidence_units
 from app.generation.grounding import GenerationValidationError, assess_grounding
@@ -29,7 +30,8 @@ class Scorer:
 
     def predict(self, pairs):
         self.calls.append(list(pairs))
-        return [next((score for phrase, score in self.scores.items() if phrase in text), 10)
+        return [0 if text in CONTENT_FREE_RESPONSES else
+                next((score for phrase, score in self.scores.items() if phrase in text), 10)
                 for _, text in pairs]
 
 
@@ -171,7 +173,7 @@ def test_current_vs_old_comparison_preserves_both_scopes_citations_and_source_ru
     assert all(citation.page_numbers == [2] for citation in answer.citations)
     assert '"authority_role": "comparison_only"' in generator.prompts[0]
     assert "Owner:" not in generator.prompts[0] and "old-meta" not in generator.prompts[0]
-    assert len(generator.prompts) == len(scorer.calls) == 1
+    assert len(generator.prompts) == 1 and len(scorer.calls) == 2
     assert service.min_token_overlap == .65 and service.semantic_scorer is None
     assert all("comparison_scope" not in item.chunk.metadata for item in items)
     assert comparison_answer_is_supported("Compare current and previous leave policy versions.", answer, items, service.authority_catalog)

@@ -133,15 +133,16 @@ def test_comparative_inference_never_silently_truncates_a_pair():
 
 
 def test_service_reuses_scorer_without_exposing_comparator_as_evidence():
+    from app.generation.answerability import CONTENT_FREE_RESPONSES
     items = synthetic_evidence("Submit expense receipts to finance.")
-    model = leading_model()
+    model = Scores(lambda q, text: -20 if text in CONTENT_FREE_RESPONSES else -5)
     selector = StatementEvidenceSelector(model)
     generator = ScriptedGenerator('{"status":"answered","evidence_ids":["E1"]}')
     service = GroundedGenerationService(generator, evidence_selector=selector)
     trace = GenerationDiagnostics()
     result = service.answer("Where should staff send proof of expenditure?", items, diagnostics=trace)
     assert result.status == "answered" and result.answer == items[0].chunk.text
-    assert len(model.calls) == 1 and selector.scoring_model is model
+    assert len(model.calls) == 2 and selector.scoring_model is model
     assert len(generator.prompts) == trace.generation_calls == 1
     assert ABSTENTION_COMPARATOR not in generator.prompts[0] + result.model_dump_json()
     assert result.citations[0].chunk_id == items[0].chunk_id

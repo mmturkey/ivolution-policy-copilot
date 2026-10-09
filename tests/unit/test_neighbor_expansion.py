@@ -201,7 +201,8 @@ def test_ambiguous_order_refuses_to_guess_neighbors():
 
 class FlatScorer:
     def predict(self, pairs):
-        return [1.0] * len(pairs)
+        from app.generation.answerability import CONTENT_FREE_RESPONSES
+        return [0.0 if text in CONTENT_FREE_RESPONSES else 1.0 for _, text in pairs]
 
 
 def test_service_expands_after_authority_before_selector_with_unchanged_generation_rules():

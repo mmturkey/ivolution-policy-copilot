@@ -9,7 +9,8 @@ synthetic baseline; use `evaluate_extractive_generation.py` for the new comparis
 ## Architecture And Contract
 
 Deep retrieval -> authority/version resolution -> existing cross-encoder statement
-ranking -> six bounded evidence units -> one local Llama ID selection -> exact-source
+ranking -> six bounded evidence units -> one local Llama ID selection -> vetoes and
+deterministic completeness -> completed-evidence answerability -> exact-source
 answer construction -> unchanged deterministic grounding. No retrieval algorithms,
 weights, grounding thresholds, or authority rules changed. The selector still
 borrows the retrieval reranker; no second encoder or verification LLM is loaded.
@@ -44,6 +45,12 @@ An extractive service without a selector fails closed without calling the model.
   requirements. Explicit identifier, recognizable actor and condition conflicts
   remain vetoes. It makes no scoring call. See
   [the relevance audit and measurements](RELEVANCE_GUARD.md).
+- `selection_answers_question(question, selected, available)` retains those vetoes
+  and checks completed selected evidence using one additional batch on the existing
+  encoder. Relative support comparisons and generic facet-aware subject controls
+  reject unsupported selections without a rank-first requirement or absolute score
+  cutoff. Operational scoring failures raise `GenerationError`, rather than earning
+  refusal credit. See the [table correction](TABLE_ANSWERABILITY_REGRESSION.md).
 - `construct_extractive_answer(units, authoritative_evidence)` verifies each unit
   against its own original chunk, joins source wording with newlines, verifies the
   full answer, and attaches deduplicated original chunk citations. Table rows keep
@@ -64,6 +71,10 @@ An extractive service without a selector fails closed without calling the model.
   case IDs, and original chunk IDs. It never emits model responses or unit text.
 
 ## Actual Scripted Synthetic Comparison
+
+The recorded comparison below predates the completed-evidence answerability gate.
+It is historical experimental evidence, not the final official retest or a new
+measurement of the current gate. See [final results](EVALUATION_RESULTS.md).
 
 Run locally without Ollama, ML loading, or private data:
 
@@ -99,7 +110,9 @@ This is extraction, not entailment. Exact quotations can still be irrelevant or
 incomplete answers. Concrete veto checks cannot establish an actor's applicability, a
 condition's satisfaction, full question coverage, or equivalence of arbitrary
 synonyms. Unrelated or wrong-rule selections without recognized incompatibilities
-can pass the veto-only guard. Existing unit-boundary/context limitations remain: implied qualifications,
+can pass the veto-only guard alone. The subsequent answerability gate rejects the
+independently tested tiny-corpus unsupported selections; encoder false positives
+and false refusals remain possible. Existing unit-boundary/context limitations remain: implied qualifications,
 complex tables, and missing retrieved evidence can defeat selection. Source wording
 may be less natural. Whole units are returned; no arithmetic or synthesis is added.
 The API still exposes a deduplicated citation union, not a new per-sentence wire
