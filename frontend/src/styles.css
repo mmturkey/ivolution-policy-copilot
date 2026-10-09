@@ -1,0 +1,87 @@
+:root { font-family: Inter, "Segoe UI", Arial, sans-serif; color: #202824; background: #f4f6f5; font-synthesis: none; line-height: 1.5; }
+* { box-sizing: border-box; letter-spacing: 0; }
+body { margin: 0; min-width: 320px; }
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+button, a, summary, textarea { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #338269; outline-offset: 4px; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; border-radius: 6px; }
+svg { flex-shrink: 0; }
+p { margin: 0 0 12px; }
+.app-shell { min-height: 100dvh; display: flex; flex-direction: column; }
+.topbar { min-height: 72px; padding: 16px 32px; display: flex; gap: 20px; align-items: center; justify-content: space-between; border-bottom: 1px solid #dce2de; background: #fff; }
+.brand { display: inline-flex; align-items: center; gap: 11px; color: #1d342a; font-weight: 650; font-size: 17px; text-decoration: none; }
+.brand svg { color: #236a51; }
+.health { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #515c56; }
+.health-dot { width: 7px; height: 7px; border-radius: 50%; background: #929a95; }
+.health-dot.online { background: #267457; }
+.health-dot.unavailable { background: #af633e; }
+.icon-button { width: 36px; min-height: 36px; border: 0; background: transparent; color: #657069; }
+.icon-button:hover:not(:disabled) { background: #ecf1ee; }
+.workspace { width: min(900px, 100%); margin: 0 auto; padding: 34px 30px 20px; flex: 1; }
+.page-heading { margin-bottom: 20px; }
+.eyebrow { font-size: 11px; font-weight: 700; color: #63776b; }
+h1 { margin: 4px 0 5px; font-size: 28px; line-height: 1.3; font-weight: 650; }
+.page-heading > p { color: #68726c; font-size: 14px; margin: 0; }
+.page-heading .index-notice { margin-top: 10px; color: #875724; }
+.chat { background: #fff; border: 1px solid #dce2de; border-radius: 8px; overflow: hidden; }
+.conversation { height: min(48dvh, 480px); min-height: 250px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 25px; }
+.empty-state { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #738177; text-align: center; padding: 30px 0; }
+.empty-state svg { margin-bottom: 18px; color: #527363; }
+.empty-state h2 { font-size: 18px; font-weight: 550; color: #35493e; margin: 0 0 6px; }
+.empty-state p { font-size: 14px; }
+.message { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 25px 0; }
+.message + .message { border-top: 1px solid #edf0ee; }
+.avatar { background: #ecf3ef; color: #33684f; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 5px; }
+.user .avatar { background: #f0f1f3; color: #6a6d78; }
+.message-content { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.message-label { font-weight: 650; display: flex; gap: 12px; flex-wrap: wrap; margin: 3px 0 10px; }
+.message-state { font-size: 12px; color: #79857d; font-weight: 400; }
+.answer-text { white-space: pre-wrap; line-height: 1.75; }
+.pending-text { color: #778179; }
+.response-notice { display: flex; gap: 8px; align-items: flex-start; color: #885321; margin-bottom: 10px; }
+.error-message { color: #a13435; font-size: 13px; display: flex; gap: 8px; margin: 10px 0 0; align-items: flex-start; overflow-wrap: anywhere; }
+.composer { padding: 18px 23px 20px; border-top: 1px solid #e4e9e6; }
+label { display: block; font-size: 12px; font-weight: 650; margin-bottom: 7px; color: #4b5950; }
+.composer-input { border: 1px solid #cbd6ce; border-radius: 6px; }
+.composer-input:focus-within { border-color: #50846a; box-shadow: 0 0 0 2px #e2efe7; }
+textarea { width: 100%; display: block; resize: vertical; padding: 12px; border: 1px solid #cbd6ce; border-radius: 6px; background: #fff; color: #25332a; font-size: 14px; line-height: 1.6; min-height: 90px; max-height: 220px; }
+.composer textarea { border: 0; outline: 0; }
+textarea::placeholder { color: #7c877f; }
+.composer-actions { display: flex; align-items: center; gap: 8px; padding: 4px 9px 9px; }
+.character-count { font-size: 11px; font-variant-numeric: tabular-nums; color: #707b73; margin-right: auto; }
+.primary-button { background: #23674e; color: #fff; border: 1px solid #23674e; font-size: 13px; padding: 7px 16px; min-width: 93px; }
+.primary-button:hover:not(:disabled) { background: #194e3a; }
+.secondary-button { border: 1px solid #cbd6ce; background: #fff; color: #2d4c3b; font-size: 13px; padding: 8px 12px; }
+.citations { margin-top: 18px; border-top: 1px solid #e6ece8; padding-top: 12px; }
+.citations h3 { font-size: 11px; text-transform: uppercase; color: #6c7b70; font-weight: 650; margin: 0 0 8px; }
+.citations ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.citations li { display: flex; align-items: flex-start; gap: 9px; }
+.citations li svg { color: #61796a; margin-top: 2px; }
+.source-name { display: block; font-size: 12px; font-weight: 600; }
+.source-detail { display: block; font-size: 12px; color: #69766d; }
+.reason { margin-top: 12px; font-size: 11px; color: #69766d; }
+.reason summary { cursor: pointer; }
+.reason p { margin-top: 6px; }
+.ingestion { margin-top: 18px; border-bottom: 1px solid #dce2de; padding-bottom: 14px; }
+.ingestion > summary { display: flex; align-items: center; gap: 9px; font-size: 13px; color: #526459; cursor: pointer; list-style: none; min-height: 35px; }
+.ingestion > summary::after { content: '+'; margin-left: auto; font-size: 19px; }
+.ingestion[open] > summary::after { content: '-'; }
+.ingestion > summary::-webkit-details-marker { display: none; }
+.ingestion form { padding-top: 12px; }
+.ingestion-note { font-size: 12px; color: #67766d; margin-top: 7px; }
+.ingestion-result { color: #286247; margin-top: 12px; font-size: 13px; }
+footer { text-align: center; color: #7f8a82; font-size: 11px; padding: 14px 20px 22px; }
+footer span { margin: 0 9px; color: #b3bcb6; }
+@media (max-width: 600px) {
+  .topbar { padding: 12px 16px; min-height: 64px; gap: 10px; }
+  .brand { font-size: 14px; gap: 7px; }
+  .health { font-size: 12px; gap: 6px; }
+  .workspace { padding: 22px 14px 14px; }
+  h1 { font-size: 25px; }
+  .conversation { padding: 0 14px; height: 42dvh; min-height: 220px; }
+  .message { gap: 9px; padding: 18px 0; }
+  .composer { padding: 14px; }
+  .health .icon-button { width: 28px; }
+}
