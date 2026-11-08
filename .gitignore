@@ -61,6 +61,7 @@ evaluation/**
 !evaluation/examples/multilingual_chunks.jsonl
 !evaluation/examples/decomposition_benchmark.jsonl
 !evaluation/examples/decomposition_chunks.jsonl
+!evaluation/examples/arabic_query_translation.jsonl
 !evaluation/private/
 !evaluation/private/.gitkeep
 !evaluation/results/

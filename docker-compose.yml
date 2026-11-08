@@ -2,6 +2,7 @@ name: ivolution-rag
 
 services:
   ollama:
+    gpus: all
     image: ollama/ollama:latest
     restart: unless-stopped
     environment:

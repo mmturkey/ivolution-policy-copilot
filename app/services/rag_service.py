@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import Any, Protocol
 
 from app.config import Settings
+from app.services.query_translation import (
+    QueryTranslationError, QueryTranslationService, TranslationDiagnostics, contains_arabic_script,
+)
 from app.generation.authority import DocumentAuthorityCatalog
 from app.generation.models import GroundedAnswer
 from app.generation.ollama import GenerationError, OllamaConfig, OllamaGenerator
@@ -71,6 +75,11 @@ class QueryValidationError(RagServiceError):
 class ModelServiceError(RagServiceError):
     status_code = 503
     public_message = "The local generation service is unavailable."
+
+
+class QueryTranslationServiceError(RagServiceError):
+    status_code = 503
+    public_message = "The query translation service could not produce a usable English query."
 
 
 @dataclass(frozen=True)
@@ -166,6 +175,7 @@ class RagService:
             generation_mode=settings.generation_mode,
         )
         self._health_checker = health_checker or OllamaHealthChecker(settings)
+        self._translation_service = QueryTranslationService(settings) if settings.arabic_query_translation_enabled else None
         self._state: RetrievalState | None = None
         self._state_lock = threading.Lock()
         self._ingest_lock = threading.Lock()
@@ -208,7 +218,7 @@ class RagService:
             chunks_created=len(chunks),
         )
 
-    def query(self, question: str) -> GroundedAnswer:
+    def query(self, question: str, *, translation_diagnostics: TranslationDiagnostics | None = None) -> GroundedAnswer:
         normalized = question.strip()
         if not normalized or len(normalized) > self.settings.max_question_chars:
             raise QueryValidationError()
@@ -217,6 +227,22 @@ class RagService:
             state = self._state
         if state is None:
             raise RetrievalNotReadyError()
+
+        # Keep the original question in request context; only the working query changes.
+        trace = TranslationDiagnostics(arabic_script_present=contains_arabic_script(normalized))
+        try:
+            if self._translation_service is not None and trace.arabic_script_present:
+                normalized = self._translation_service.translate(normalized, diagnostics=trace)
+            elif self._translation_service is None:
+                trace.translation_status = "disabled"
+        except QueryTranslationError as exc:
+            raise QueryTranslationServiceError() from exc
+        finally:
+            fields = asdict(trace)
+            if translation_diagnostics is not None:
+                for name, value in fields.items():
+                    setattr(translation_diagnostics, name, value)
+            logging.getLogger(__name__).info("query_translation", extra=fields)
 
         depth = self.settings.generation_candidate_depth if state.evidence_selector else self.settings.rerank_top_k
         evidence = state.retriever.search(normalized, top_k=depth)

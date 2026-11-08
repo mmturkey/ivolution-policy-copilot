@@ -6,7 +6,7 @@ The generator deliberately selects evidence even for unsupported questions.
 import pytest
 
 from app.evaluation import BenchmarkCase, evaluate_pipeline
-from app.generation.answerability import CONTENT_FREE_RESPONSES
+from app.generation.answerability import CONTENT_FREE_RESPONSES, support_requirements
 from app.generation.ollama import GenerationError
 from app.generation.relevance import question_components
 from app.generation.service import GenerationDiagnostics
@@ -38,7 +38,7 @@ def tiny_runtime(tmp_path, monkeypatch, question):
     data = Scenario(question, sources, sources, {}, "24 annual", 0, set())
     service, model, scorer, retriever, captured, generation, selector = runtime(tmp_path, monkeypatch, data)
     supported = {normalize(part) for _, q, status in CASES if status == "answered"
-                 for part in question_components(q)}
+                 for part in support_requirements(q)}
     unrelated = {normalize(part) for kind, q, _ in CASES if kind in {"business", "world"}
                  for part in question_components(q)}
     trap = normalize(CASES[3][1])

@@ -7,7 +7,7 @@ import unicodedata
 from app.generation.coverage import CoverageDecision, CoverageGroup, CoveragePlan, _section, classification_table_key, comparison_groups, derive_coverage_groups
 from app.generation.section_coverage import answer_role, direct_section, representative, prerequisite_key
 from app.generation.intent import detect_query_intent, evidence_facets
-from app.generation.table_projection import column_semantics, normalized_words, requested_columns
+from app.generation.table_projection import column_semantics, normalized_words, requested_columns, requests_row_requirements
 
 
 _ADMIN = r"\b(?:tax treatment|taxable|withholding|accounting|bookkeeping)\b"
@@ -142,7 +142,7 @@ def difference_bearing(group, by_id, *, include_version_context=False):
     return len(set(contents)) > 1
 
 
-def plan_candidate_coverage(question, ranked, *, dominant, max_statements, max_chars, optional_groups=()):
+def plan_candidate_coverage(question, ranked, *, dominant, max_statements, max_chars, optional_groups=(), scoring_model=None):
     """Create the canonical CoveragePlan before packing; finalize required once."""
     from app.generation.relevance import explicit_mismatch, question_components, topic_alignment
 
@@ -213,15 +213,19 @@ def plan_candidate_coverage(question, ranked, *, dominant, max_statements, max_c
                 groups.append(CoverageGroup(f"prerequisite-{len(groups) + 1}", "focused_rule", (unit.unit_id,),
                                             reason="cross_section_qualification_rule"))
             # Preserve explicitly requested timing/payment facets as well.
+            from app.generation.timing_binding import timing_payment_bound
             for unit in units:
-                if intent.facets & {"timing", "payment"} & evidence_facets(" ".join(unit.chunk.section_path)):
+                if (intent.facets & {"timing", "payment"} & evidence_facets(" ".join(unit.chunk.section_path))
+                        and timing_payment_bound(question, unit, scoring_model)):
                     groups.append(CoverageGroup(f"timing-{len(groups) + 1}", "focused_rule", (unit.unit_id,),
                                                 reason="requested_timing_or_payment_rule"))
         purposes = requested_columns(question)
         # Classification overview activation is independent of broad/list intent.
         # Use the strongest already-ranked table, not every table in its document.
         table_units = [unit for unit in units if unit.table and unit.table.get("row_key")
-                       and (unit.chunk.source_path or unit.chunk.source_filename) == primary
+                       and ((unit.chunk.source_path or unit.chunk.source_filename) == primary
+                            or requests_row_requirements(question) and
+                            intent.anchors.intersection(normalized_words(unit.table["headers"][0]).split()))
                        and compatible(unit)
                        and any(column_semantics(header) & purposes
                                for header in unit.table.get("projected_fields", []))]

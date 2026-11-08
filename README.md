@@ -187,6 +187,8 @@ Use that generated key in the client's `X-API-Key` header. The host application 
 
 The API provides `GET /health`, authenticated `POST /ingest`, and authenticated `POST /query` with post-validation SSE. See [docs/RAG_API.md](docs/RAG_API.md).
 
+Arabic, Egyptian Arabic, and mixed Arabic-English queries have an optional query-only translation step before the existing retrieval pipeline. English queries bypass translation without an extra model request. Configure `ARABIC_QUERY_TRANSLATION_ENABLED` (default `true`), `ARABIC_TRANSLATION_MODEL` (empty reuses `OLLAMA_MODEL`), and `ARABIC_TRANSLATION_TIMEOUT_SECONDS` (default `30`). Answers retain the existing evidence-grounded English behavior. See [docs/ARABIC_QUERY_TRANSLATION.md](docs/ARABIC_QUERY_TRANSLATION.md) for configuration, failure handling, diagnostics, and validation limits.
+
 ## Docker Quickstart
 
 Docker Compose runs the API and a private local Ollama service without requiring host Python packages:

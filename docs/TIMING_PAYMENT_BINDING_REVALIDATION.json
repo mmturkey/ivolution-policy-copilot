@@ -1,0 +1,203 @@
+{
+  "recommendation": "KEEP — PROMOTION ELIGIBLE",
+  "deployed": false,
+  "candidate_exact_archive": true,
+  "scope": {
+    "changed_preexisting": [
+      "app/generation/coverage_planning.py",
+      "app/generation/evidence.py"
+    ],
+    "exact_archive_hashes": {
+      "tests/unit/test_timing_payment_binding.py": "9bd641ada01933c753badb00d71ea1d821a607cfa9d4390f2c04f8740d9ce31b",
+      "app/generation/coverage_planning.py": "aaac090711b18d6d69707b6526a90205279c4e87dec830d47d8f76aa75bce781",
+      "app/generation/evidence.py": "2001ec98c54166b246add60b185269866bd2961ddf6a58d2d5ad2e42ae6fdaa0",
+      "app/generation/timing_binding.py": "013b0c308a3cbee54bf4a9750bd3ad332a0fbca2f7ad96b97f3eabf4326b0017"
+    },
+    "other_preexisting_unchanged": 156
+  },
+  "packing": {
+    "exact_archived_units_and_groups_match": true,
+    "fact_summary": {
+      "facts": {
+        "current": 13,
+        "candidate": 18
+      },
+      "complete": {
+        "current": 2,
+        "candidate": 3
+      },
+      "cases": [
+        {
+          "qid": "AR01",
+          "current": 1,
+          "candidate": 1,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR02",
+          "current": 2,
+          "candidate": 2,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR03",
+          "current": 0,
+          "candidate": 2,
+          "gained": [
+            "AR03-F1",
+            "AR03-F2"
+          ],
+          "lost": []
+        },
+        {
+          "qid": "AR04",
+          "current": 0,
+          "candidate": 0,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR05",
+          "current": 2,
+          "candidate": 2,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR06",
+          "current": 2,
+          "candidate": 2,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR07",
+          "current": 0,
+          "candidate": 0,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR08",
+          "current": 0,
+          "candidate": 3,
+          "gained": [
+            "AR08-F1",
+            "AR08-F2",
+            "AR08-F3"
+          ],
+          "lost": []
+        },
+        {
+          "qid": "AR09",
+          "current": 2,
+          "candidate": 2,
+          "gained": [],
+          "lost": []
+        },
+        {
+          "qid": "AR10",
+          "current": 4,
+          "candidate": 4,
+          "gained": [],
+          "lost": []
+        }
+      ]
+    },
+    "reservation_before": {
+      "REQUIRED": 4,
+      "SUPPORTING": 2,
+      "REDUNDANT": 2,
+      "IRRELEVANT": 14
+    },
+    "reservation_after": {
+      "IRRELEVANT": 6,
+      "SUPPORTING": 2,
+      "REQUIRED": 4,
+      "REDUNDANT": 2
+    }
+  },
+  "fast_regression": {
+    "cases": 10,
+    "new_regressions": 0
+  },
+  "arabic": {
+    "strict_before": 1,
+    "strict_after": 2,
+    "wrong_relation_before": 3,
+    "wrong_relation_after": 2,
+    "false_refusals_before": 3,
+    "false_refusals_after": 3,
+    "translation_unchanged": true
+  },
+  "tests": {
+    "synthetic": {
+      "passed": 11,
+      "failed": 0,
+      "xfailed": 0
+    },
+    "focused": {
+      "passed": 241,
+      "failed": 0,
+      "xfailed": 0
+    },
+    "full": {
+      "passed": 1163,
+      "failed": 0,
+      "xfailed": 1
+    }
+  },
+  "benchmark": {
+    "baseline": {
+      "status_accuracy": 0.9714,
+      "refusal_recall": 1.0,
+      "false_refusal_rate": 0.037,
+      "groundedness": 1.0,
+      "citation_validity": 1.0,
+      "citation_evidence_match": 0.7692,
+      "citation_completeness": 0.5385,
+      "conflict_detection": null,
+      "expected_term_match": 0.8,
+      "total_cases": 35,
+      "expected_refusal_denominator": 8,
+      "answerable_denominator": 27,
+      "generated_answer_denominator": 26,
+      "citation_denominator": 40,
+      "expected_conflict_denominator": 0
+    },
+    "candidate": {
+      "status_accuracy": 0.9714,
+      "refusal_recall": 1.0,
+      "false_refusal_rate": 0.037,
+      "groundedness": 1.0,
+      "citation_validity": 1.0,
+      "citation_evidence_match": 0.7692,
+      "citation_completeness": 0.5385,
+      "conflict_detection": null,
+      "expected_term_match": 0.8,
+      "total_cases": 35,
+      "expected_refusal_denominator": 8,
+      "answerable_denominator": 27,
+      "generated_answer_denominator": 26,
+      "citation_denominator": 40,
+      "expected_conflict_denominator": 0
+    },
+    "failing_cases": [
+      "Q030"
+    ],
+    "infrastructure_errors": 0
+  },
+  "q030": {
+    "payload_hashes_identical": true,
+    "packed_evidence_identical": true,
+    "selected_ids": [
+      "E1",
+      "E2"
+    ],
+    "reason": "irrelevant_evidence_selection",
+    "unchanged_failure_accepted": true
+  },
+  "scored_fresh_model_calls": 48
+}

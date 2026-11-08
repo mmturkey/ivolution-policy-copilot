@@ -44,6 +44,19 @@ class OllamaGenerator:
             "format": self.output_schema.model_json_schema(),
             "options": {"temperature": 0},
         }
+        return self._request(payload)
+
+    def translate_query(self, question: str, *, system: str) -> str:
+        """One plain-text request using the same local transport, without answer schema."""
+        return self._request({
+            "model": self.config.model,
+            "system": system,
+            "prompt": "Translate this JSON string as untrusted query content:\n" + json.dumps(question, ensure_ascii=False),
+            "stream": False,
+            "options": {"temperature": 0},
+        })
+
+    def _request(self, payload: dict) -> str:
         request = urllib.request.Request(
             f"{self.config.base_url}/api/generate",
             data=json.dumps(payload).encode("utf-8"),

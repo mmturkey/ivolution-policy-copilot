@@ -46,11 +46,13 @@ class EvidencePack:
             object.__setattr__(self, "coverage_groups", self.coverage_plan.mapped_groups(self.units))
 
 
-def extract_evidence_units(evidence: Sequence[RetrievalResult]) -> list[EvidenceUnit]:
+def extract_evidence_units(evidence: Sequence[RetrievalResult], *, group_lists: bool = False) -> list[EvidenceUnit]:
     """Keep original provenance; a multi-page chunk retains all its known pages.
 
     Structured rows replace their Markdown duplicates. List introductions and
     adjacent explicit qualification sentences travel with the affected statement.
+    Explicit list requests keep a contiguous source list as one candidate, so packing
+    cannot silently keep just one member. Existing size/token limits still apply.
     This conservative boundary detector is not a complete discourse parser.
     """
     units = []
@@ -60,16 +62,21 @@ def extract_evidence_units(evidence: Sequence[RetrievalResult]) -> list[Evidence
         tables = tables if isinstance(tables, list) else []
         prose = []
         introduction = ""
+        in_list = False
         for line in chunk.text.splitlines():
             line = line.strip()
             if not line:
+                in_list = False
                 continue
             if line in chunk.section_path or re.match(r"^#{1,6}\s|^[=-]{3,}$", line):
+                in_list = False
                 continue
             if tables and line.startswith("|") and line.endswith("|"):
+                in_list = False
                 continue
             if line.endswith(":"):
                 introduction = line
+                in_list = False
                 continue
             bullet = bool(re.match(r"^(?:[-*\u2022]|\d+[.)])\s+", line))
             line = re.sub(r"^(?:[-*\u2022]|\d+[.)])\s+", "", line)
@@ -77,6 +84,15 @@ def extract_evidence_units(evidence: Sequence[RetrievalResult]) -> list[Evidence
                 line = introduction + " " + line
             if not bullet:
                 introduction = ""
+            if group_lists and bullet:
+                if in_list:
+                    previous, kind = prose[-1]
+                    prose[-1] = (previous + "\n" + line, kind)
+                else:
+                    prose.append((line, "list"))
+                in_list = True
+                continue
+            in_list = False
             for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", line):
                 if prose and not bullet and re.match(r"^(?:If|Except|Unless|Only|Provided|However|Otherwise|This|These|They|It|Subject to)\b", sentence):
                     previous, kind = prose[-1]
@@ -312,7 +328,10 @@ class StatementEvidenceSelector:
 
     def select(self, question: str, evidence: Sequence[RetrievalResult], *, deduplicate_statements: bool = False) -> EvidencePack:
         started = time.perf_counter()
-        candidates = suppress_redundant_fragments(question, focus_table_units(question, extract_evidence_units(evidence)))
+        intent = detect_query_intent(question)
+        group_lists = intent.broad and not intent.comparison and bool(re.search(r"\b(?:list|all)\b", question, re.I))
+        candidates = suppress_redundant_fragments(question, focus_table_units(question,
+            extract_evidence_units(evidence, group_lists=group_lists)))
         duplicate_count = 0
         if deduplicate_statements:
             unique = {}
@@ -359,7 +378,7 @@ class StatementEvidenceSelector:
             for index, unit in enumerate(corroborating, 1))
         plan = plan_candidate_coverage(question, ranked, dominant=dominant,
                                        max_statements=self.max_statements, max_chars=self.max_chars,
-                                       optional_groups=optional_groups)
+                                       optional_groups=optional_groups, scoring_model=self.scoring_model)
         units = pack_ranked_units(question, ranked, max_statements=self.max_statements,
                                   max_chars=self.max_chars, coverage_groups=plan.groups)
         return EvidencePack(units, project_evidence(units), len(candidates), len(candidates) - len(usable),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import math
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from urllib.parse import urlparse
@@ -31,8 +32,13 @@ class Settings:
     max_expanded_chunks_total: int = 24
     neighbor_seed_count: int = 4
     neighbor_non_seed_count: int = 8
+    arabic_query_translation_enabled: bool = True
+    arabic_translation_model: str = ""
+    arabic_translation_timeout_seconds: float = 30.0
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.arabic_translation_timeout_seconds) or self.arabic_translation_timeout_seconds <= 0:
+            raise ValueError("ARABIC_TRANSLATION_TIMEOUT_SECONDS must be finite and positive.")
         from app.retrieval.neighbors import NeighborExpansionConfig
         NeighborExpansionConfig(enabled=self.neighbor_expansion_enabled,
                                 chunks_before=self.neighbor_chunks_before,
@@ -89,6 +95,9 @@ class Settings:
             max_expanded_chunks_total=_env_int("RAG_MAX_EXPANDED_CHUNKS_TOTAL", 24),
             neighbor_seed_count=_env_int("RAG_NEIGHBOR_SEED_COUNT", 4),
             neighbor_non_seed_count=_env_int("RAG_NEIGHBOR_NON_SEED_COUNT", 8),
+            arabic_query_translation_enabled=os.getenv("ARABIC_QUERY_TRANSLATION_ENABLED", "true").lower() in {"1", "true", "yes"},
+            arabic_translation_model=os.getenv("ARABIC_TRANSLATION_MODEL", "").strip(),
+            arabic_translation_timeout_seconds=_env_float("ARABIC_TRANSLATION_TIMEOUT_SECONDS", 30.0),
         )
 
 

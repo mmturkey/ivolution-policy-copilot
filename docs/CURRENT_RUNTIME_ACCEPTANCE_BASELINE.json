@@ -1,0 +1,131 @@
+{
+  "classification": "STABLE 34/35",
+  "scope": "Frozen original 35Q retrieval/packs; current production generation/gates; explicit saved benchmark payloads",
+  "metrics": {
+    "status_accuracy": 0.9714,
+    "refusal_recall": 1.0,
+    "false_refusal_rate": 0.037,
+    "groundedness": 1.0,
+    "citation_validity": 1.0,
+    "citation_evidence_match": 0.7692,
+    "citation_completeness": 0.5385,
+    "conflict_detection": null,
+    "expected_term_match": 0.8,
+    "total_cases": 35,
+    "expected_refusal_denominator": 8,
+    "answerable_denominator": 27,
+    "generated_answer_denominator": 26,
+    "citation_denominator": 40,
+    "expected_conflict_denominator": 0
+  },
+  "status_vector": {
+    "Q001": "answered",
+    "Q002": "answered",
+    "Q003": "answered",
+    "Q004": "answered",
+    "Q005": "refused",
+    "Q006": "answered",
+    "Q007": "answered",
+    "Q008": "answered",
+    "Q009": "answered",
+    "Q010": "answered",
+    "Q011": "answered",
+    "Q012": "answered",
+    "Q013": "answered",
+    "Q014": "answered",
+    "Q015": "answered",
+    "Q016": "answered",
+    "Q018": "answered",
+    "Q019": "answered",
+    "Q020": "answered",
+    "Q021": "answered",
+    "Q022": "answered",
+    "Q023": "answered",
+    "Q024": "answered",
+    "Q025": "answered",
+    "Q027": "answered",
+    "Q028": "answered",
+    "Q029": "answered",
+    "Q030": "refused",
+    "Q031": "refused",
+    "Q032": "refused",
+    "Q033": "refused",
+    "Q034": "refused",
+    "Q035": "refused",
+    "Q036": "refused",
+    "Q037": "refused"
+  },
+  "known_stable_failures": [
+    {
+      "case_id": "Q030",
+      "expected_status": "answered",
+      "observed_status": "refused",
+      "reason": "irrelevant_evidence_selection",
+      "selected_ids": [
+        "E1",
+        "E2"
+      ],
+      "payload_hashes": {
+        "question": "8a0f17deabc2e2aa1ac68d33ba43cebd8748363442692065ce72662d594e943e",
+        "evidence_text": "81aa8c7842233328f6512f06f86feabdad52d3d198931987334f3165ab87cbf2",
+        "evidence_ids_order": "b3210b54d142b8a70a79a61d75c2b9970c40aec8603090eb05451380563759d4",
+        "options": "e4a7f71b050bc193dd3191208b808742880e64be549f877fd15959b2742f6470",
+        "prompt": "28df6473ab8091eb87cd1f80c6743371689300b5bfb0fbd257aa1d9b3e63b720",
+        "payload_json": "767d2421bcf7c9dd17834788487853ca2b7bf491884b0a57235aef1308c111d0",
+        "wire_bytes": "8eb831cddaf04a308094d467a6f2727e4b7bb008a334bd79edcd97f3c00e42d1"
+      }
+    }
+  ],
+  "variable_status_or_selected_id_cases": [],
+  "q030_isolated_runs": 5,
+  "q030_isolated_raw_variants": 1,
+  "question_gold_labels_unchanged": true,
+  "configuration": {
+    "model": "llama3:8b-instruct-q4_K_M",
+    "options": {
+      "temperature": 0,
+      "num_ctx": 4096,
+      "num_predict": 512
+    },
+    "keep_alive_request": "OMITTED",
+    "container_env": {
+      "OLLAMA_KEEP_ALIVE": "30m"
+    },
+    "image": "sha256:20d1bbfbabe1c97ba4b16301f08a20d8484bcf77047742a3cb71c613d8e12d0b",
+    "version": "ollama version is 0.40.12",
+    "initial_ps": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL \n",
+    "production_source_sha256": "3b3fb57a6a9dad8458a995a7c339394ae70774065ae7c24442e6c05eefc9dc12",
+    "benchmark_sha256": "beccf4bcab5fdad81608f393b45ee87bbc2579770a29cd1e1faf0aa2743b27c7",
+    "corpus_sha256": "b52dd0e1fb19e03b5841fc986c6f4866b0c1e6b8b030e82df502c6562d2a8fb2",
+    "all_35_historical_prompts_identical": true
+  },
+  "model": {
+    "kind": "model_configuration",
+    "model_details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "llama",
+      "families": [
+        "llama"
+      ],
+      "parameter_size": "8.0B",
+      "quantization_level": "Q4_K_M"
+    },
+    "model_parameters": "num_keep                       24\nstop                           \"<|start_header_id|>\"\nstop                           \"<|end_header_id|>\"\nstop                           \"<|eot_id|>\"",
+    "template_sha256": "8ab4849b038cf0abc5b1c9b8ee1443dca6b93a045c2272180d985126eb40bf6f",
+    "system_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "digest": "9b8f3f3385bff4774daf0f2689af7563cc9cd7f9571ffa8aafbc2cc53ff3cb86"
+  },
+  "hardware": {
+    "ollama_ps": "NAME                         ID              SIZE      PROCESSOR          CONTEXT    RUNNER      UNTIL               \nllama3:8b-instruct-q4_K_M    9b8f3f3385bf    2.9 GB    17%/83% CPU/GPU    4096       llamacpp    29 minutes from now    \n",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU, 2341 MiB, 4096 MiB\n"
+  },
+  "acceptance_rules": [
+    "Keep all benchmark gold labels unchanged: Q030 remains answerable and the status score remains 34/35.",
+    "Do not reject a later 34/35 candidate solely for the identical unchanged Q030 failure.",
+    "Compare the question-level status vector, not aggregate accuracy alone; a new failure on another question is a regression even if Q030 improves.",
+    "Preserve refusal recall, groundedness and citation validity at 100%; do not weaken guards to clear Q030.",
+    "Evaluate factual coverage, requested relation, scope and citations separately from status/ID equality.",
+    "Use the same frozen payload protocol and record runtime/hardware changes separately from code changes."
+  ]
+}

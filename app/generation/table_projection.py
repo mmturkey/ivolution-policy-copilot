@@ -38,6 +38,13 @@ def requested_columns(question):
     return purposes
 
 
+def requests_row_requirements(question):
+    """An open set of requirements for every class is not a single-cell lookup."""
+    return (detect_query_intent(question).table
+            and bool(re.search(r"\b(?:each|every|all)\b", question, re.I))
+            and bool(re.search(r"\b(?:requirements?|rules?|obligations?)\b", question, re.I)))
+
+
 def project_table_units(question, units):
     """Return row-key + requested fields, preserving constraints and unknown context."""
     intent = detect_query_intent(question)
@@ -59,7 +66,8 @@ def project_table_units(question, units):
         if not relevant - {headers[0]}:
             focused.append(unit)
             continue
-        keep = [header for header in headers if header == headers[0] or header in relevant
+        keep = [header for header in headers if requests_row_requirements(question)
+                or header == headers[0] or header in relevant
                 or not meanings[header] or "condition" in meanings[header]
                 or re.search(r"\b(?:if|unless|except|only|must|requires|at least|no more than)\b|[<>]",
                              str(record.get(header, "")), re.I)]

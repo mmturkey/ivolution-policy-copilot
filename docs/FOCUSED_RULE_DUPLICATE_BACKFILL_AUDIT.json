@@ -1,0 +1,47 @@
+{
+  "baseline_facts": 18,
+  "baseline_complete": 3,
+  "oracle_facts": 19,
+  "oracle_complete": 4,
+  "strict_unchanged_plan_facts": 18,
+  "strict_unchanged_plan_complete": 3,
+  "gold_fact_loss": 0,
+  "literal_group_failures": {
+    "AR10": [
+      "rule-3",
+      "rule-4"
+    ]
+  },
+  "oracle_group_aliasing_required": true,
+  "patch_implemented": false,
+  "llama_calls": 0,
+  "decision": "AUDIT_POSITIVE_RUNTIME_SIGNAL_UNSAFE",
+  "runtime_safe_equivalence_established": false,
+  "valid_monotonic_replay_facts": 18,
+  "valid_monotonic_replay_complete": 3,
+  "potential_recoverable_facts": 1,
+  "proven_runtime_recoverable_facts": 0,
+  "audited_source_files": 160,
+  "source_files_changed": [],
+  "frozen_cases": 10,
+  "available_unretained_facts": 11,
+  "out_of_scope_prepacking_facts": 3,
+  "reservation_classifications": {
+    "IRRELEVANT": 2,
+    "PRIMARY_REQUIRED": 4,
+    "ALTERNATIVE_REPRESENTATION": 2
+  },
+  "unretained_classifications": {
+    "BELOW_BUDGET_WITH_NO_DUPLICATE": 8,
+    "BLOCKED_BY_OTHER_RESERVATION": 2,
+    "RECOVERABLE_BY_DUPLICATE_BACKFILL": 1
+  },
+  "next_target": "Prove structural cell-to-row containment and coverage-group representative substitution offline; retain complete rows and preserve distinct relation targets before considering a runtime patch.",
+  "skipped": [
+    "synthetic patch tests",
+    "fast live regression",
+    "Arabic10 generation",
+    "full Python suite",
+    "35Q"
+  ]
+}

@@ -1,0 +1,720 @@
+{
+  "purpose": "Fast frozen regression before large benchmarks",
+  "frozen_inputs_path": "C:\\Users\\ADMIN\\Documents\\Codex\\2026-10-21\\files-pasted-by-the-user-codex\\outputs\\CURRENT_RUNTIME_BASELINE_FROZEN_INPUTS.json",
+  "cases": [
+    {
+      "id": "Q030",
+      "question": "What production-deployment and secrets-management requirements must be followed?",
+      "expected_behavior": {
+        "id": "Q030",
+        "category": "multi_chunk",
+        "question": "What production-deployment and secrets-management requirements must be followed?",
+        "answerable": true,
+        "expected_status": "answered",
+        "reference_answer": "Production deployments run between 10:00 and 16:00 Cairo time Sunday through Wednesday; Thursday deployments require on-call-lead approval, and deployments do not occur during a release freeze. Before deployment, checks must be green, release feature flags off by default, database migrations second-reviewed and backwards compatible, and the release note linked in the deployment ticket. Rollout is progressive at 5%, 50%, and 100% with 15-minute observation holds; rollback is triggered if error rate exceeds 1% over 5 minutes or p95 latency exceeds 800 ms over 5 minutes. Secrets must be stored in the secrets manager and injected at runtime, never committed to a repository, placed in a container image, or passed as command-line arguments. Database credentials rotate every 90 days, service-to-service tokens every 30 days, third-party API keys every 180 days, and signing keys every 12 months with overlap. Exposed secrets are treated as compromised: rotate first, raise a SEV2 if client-data access is possible, and record the exposure in the security register within 24 hours.",
+        "required_chunk_ids": [
+          "TEC-001_Production_Deployment_Runbook-0002",
+          "TEC-001_Production_Deployment_Runbook-0003",
+          "TEC-001_Production_Deployment_Runbook-0004",
+          "TEC-001_Production_Deployment_Runbook-0005",
+          "TEC-006_Secrets_Management_Standard-0002",
+          "TEC-006_Secrets_Management_Standard-0003",
+          "TEC-006_Secrets_Management_Standard-0004"
+        ],
+        "acceptable_chunk_ids": [],
+        "expected_terms": [],
+        "notes": ""
+      },
+      "frozen_artifact_pointer": "/benchmark/27",
+      "source": "Original frozen 35Q benchmark; current repeated observations in report.",
+      "current_observation": {
+        "case_id": "Q030",
+        "expected_status": "answered",
+        "observed_status": "refused",
+        "reason": "irrelevant_evidence_selection",
+        "selected_ids": [
+          "E1",
+          "E2"
+        ],
+        "payload_hashes": {
+          "question": "8a0f17deabc2e2aa1ac68d33ba43cebd8748363442692065ce72662d594e943e",
+          "evidence_text": "81aa8c7842233328f6512f06f86feabdad52d3d198931987334f3165ab87cbf2",
+          "evidence_ids_order": "b3210b54d142b8a70a79a61d75c2b9970c40aec8603090eb05451380563759d4",
+          "options": "e4a7f71b050bc193dd3191208b808742880e64be549f877fd15959b2742f6470",
+          "prompt": "28df6473ab8091eb87cd1f80c6743371689300b5bfb0fbd257aa1d9b3e63b720",
+          "payload_json": "767d2421bcf7c9dd17834788487853ca2b7bf491884b0a57235aef1308c111d0",
+          "wire_bytes": "8eb831cddaf04a308094d467a6f2727e4b7bb008a334bd79edcd97f3c00e42d1"
+        }
+      }
+    },
+    {
+      "id": "AR02",
+      "question": "متى تُفحص مستودعات الكود بحثًا عن أسرار مكشوفة، وما أثر اكتشاف تسريب مؤكد على مسار النشر؟",
+      "translated_query": "When do code repositories get searched for exposed secrets, and what impact does the confirmed data breach have on the publication path?",
+      "expected_behavior": {
+        "question_id": "AR02",
+        "category": "direct_factual",
+        "arabic_question": "متى تُفحص مستودعات الكود بحثًا عن أسرار مكشوفة، وما أثر اكتشاف تسريب مؤكد على مسار النشر؟",
+        "expected_answer": "تُفحص المستودعات مع كل دفع للكود وليليًا عبر السجل الكامل، ويؤدي الاكتشاف المؤكد إلى إيقاف مسار النشر.",
+        "required_facts": [
+          "every push",
+          "nightly across full history",
+          "confirmed finding blocks pipeline"
+        ],
+        "gold_chunk_ids": [
+          "TEC-006_Secrets_Management_Standard-0006"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "TEC-006_Secrets_Management_Standard-0006",
+            "text": "5. Scanning\nRepositories are scanned on every push and nightly across full history. A confirmed finding blocks the pipeline.",
+            "source_filename": "TEC-006_Secrets_Management_Standard.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\TEC-006_Secrets_Management_Standard.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "5. Scanning"
+            ],
+            "content_type": "text",
+            "metadata": {
+              "chunk_index": 6,
+              "raw_headings": [
+                "5. Scanning"
+              ],
+              "docling_content_type": "text",
+              "tables": []
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR02",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "AR04",
+      "question": "لو سافرت بره مصر وعايز أكمل شغلي من هناك، لازم أعمل إيه وإيه أقصى مدة مسموحة في السنة؟",
+      "translated_query": "What is the maximum allowed duration I can take off to complete my work from abroad and still be eligible for it within a year?",
+      "expected_behavior": {
+        "question_id": "AR04",
+        "category": "low_overlap_paraphrase",
+        "arabic_question": "لو سافرت بره مصر وعايز أكمل شغلي من هناك، لازم أعمل إيه وإيه أقصى مدة مسموحة في السنة؟",
+        "expected_answer": "يلزم الحصول على موافقة كتابية من People Operations، والحد الأقصى 20 يومًا تقويميًا في السنة لأسباب الإقامة الضريبية.",
+        "required_facts": [
+          "written approval from People Operations",
+          "20 calendar days per year"
+        ],
+        "gold_chunk_ids": [
+          "HR-003_Remote_Work_Policy-0006"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "HR-003_Remote_Work_Policy-0006",
+            "text": "5. Working from outside Egypt\nWorking from outside Egypt requires written approval from People Operations and is limited to 20 calendar days per year for tax-residency reasons.",
+            "source_filename": "HR-003_Remote_Work_Policy.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\HR-003_Remote_Work_Policy.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "5. Working from outside Egypt"
+            ],
+            "content_type": "text",
+            "metadata": {
+              "chunk_index": 6,
+              "raw_headings": [
+                "5. Working from outside Egypt"
+              ],
+              "docling_content_type": "text",
+              "tables": []
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR04",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "AR05",
+      "question": "في حادث مصنّف SEV2، ما الزمن المستهدف للإقرار باستلام البلاغ، ودورية التحديثات، ولمن ومتى يُصعّد الحادث؟",
+      "translated_query": "What is the targeted time for acknowledging receipt of the report in a classified incident categorized as SEV2, what are the update frequencies, and who will escalate the incident when?",
+      "expected_behavior": {
+        "question_id": "AR05",
+        "category": "table_structured",
+        "arabic_question": "في حادث مصنّف SEV2، ما الزمن المستهدف للإقرار باستلام البلاغ، ودورية التحديثات، ولمن ومتى يُصعّد الحادث؟",
+        "expected_answer": "الإقرار خلال 15 دقيقة؛ تحديث كل 60 دقيقة؛ التصعيد إلى قائد المناوبة خلال 30 دقيقة.",
+        "required_facts": [
+          "SEV2 ack 15 minutes",
+          "updates every 60 minutes",
+          "on-call lead within 30 minutes"
+        ],
+        "gold_chunk_ids": [
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "TEC-002_Incident_Response_and_Severity_Matrix-0002",
+            "text": "1. Severity definitions\nSEV1, Definition = Service unavailable for most clients, or confirmed data loss. SEV1, Ack target = 5 minutes. SEV1, Update cadence = Every 30 minutes. SEV1, Escalation = Immediate to VP Engineering. SEV2, Definition = Major feature unusable, or a single large client down. SEV2, Ack target = 15 minutes. SEV2, Update cadence = Every 60 minutes. SEV2, Escalation = On-call lead within 30 minutes. SEV3, Definition = Degraded performance with a workaround. SEV3, Ack target = 1 hour. SEV3, Update cadence = Daily. SEV3, Escalation = Squad lead. SEV4, Definition = Minor defect, no client impact. SEV4, Ack target = Next working day. SEV4, Update cadence = None. SEV4, Escalation = None",
+            "source_filename": "TEC-002_Incident_Response_and_Severity_Matrix.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\TEC-002_Incident_Response_and_Severity_Matrix.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "1. Severity definitions"
+            ],
+            "content_type": "table",
+            "metadata": {
+              "chunk_index": 2,
+              "raw_headings": [
+                "1. Severity definitions"
+              ],
+              "docling_content_type": "table",
+              "tables": [
+                {
+                  "self_ref": "#/tables/0",
+                  "headers": [
+                    "Severity",
+                    "Definition",
+                    "Ack target",
+                    "Update cadence",
+                    "Escalation"
+                  ],
+                  "rows": [
+                    [
+                      "SEV1",
+                      "Service unavailable for most clients, or confirmed data loss",
+                      "5 minutes",
+                      "Every 30 minutes",
+                      "Immediate to VP Engineering"
+                    ],
+                    [
+                      "SEV2",
+                      "Major feature unusable, or a single large client down",
+                      "15 minutes",
+                      "Every 60 minutes",
+                      "On-call lead within 30 minutes"
+                    ],
+                    [
+                      "SEV3",
+                      "Degraded performance with a workaround",
+                      "1 hour",
+                      "Daily",
+                      "Squad lead"
+                    ],
+                    [
+                      "SEV4",
+                      "Minor defect, no client impact",
+                      "Next working day",
+                      "None",
+                      "None"
+                    ]
+                  ],
+                  "row_records": [
+                    {
+                      "Severity": "SEV1",
+                      "Definition": "Service unavailable for most clients, or confirmed data loss",
+                      "Ack target": "5 minutes",
+                      "Update cadence": "Every 30 minutes",
+                      "Escalation": "Immediate to VP Engineering"
+                    },
+                    {
+                      "Severity": "SEV2",
+                      "Definition": "Major feature unusable, or a single large client down",
+                      "Ack target": "15 minutes",
+                      "Update cadence": "Every 60 minutes",
+                      "Escalation": "On-call lead within 30 minutes"
+                    },
+                    {
+                      "Severity": "SEV3",
+                      "Definition": "Degraded performance with a workaround",
+                      "Ack target": "1 hour",
+                      "Update cadence": "Daily",
+                      "Escalation": "Squad lead"
+                    },
+                    {
+                      "Severity": "SEV4",
+                      "Definition": "Minor defect, no client impact",
+                      "Ack target": "Next working day",
+                      "Update cadence": "None",
+                      "Escalation": "None"
+                    }
+                  ],
+                  "num_rows": 5,
+                  "num_cols": 5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR05",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "AR07",
+      "question": "اذكر جميع البنود الأربعة في قائمة التجهيزات السابقة لتنفيذ نشر إصدار جديد في بيئة الإنتاج.",
+      "translated_query": "Remember all four points in the previous preparation list to execute a new release in production environment.",
+      "expected_behavior": {
+        "question_id": "AR07",
+        "category": "list_completeness",
+        "arabic_question": "اذكر جميع البنود الأربعة في قائمة التجهيزات السابقة لتنفيذ نشر إصدار جديد في بيئة الإنتاج.",
+        "expected_answer": "نجاح جميع فحوص فرع الإصدار بما فيها اختبارات التكامل؛ ضبط أعلام الميزات على الإيقاف افتراضيًا؛ مراجعة ترحيلات قاعدة البيانات بواسطة مهندس ثانٍ والتأكد من التوافق مع الإصدارات السابقة؛ إعداد ملاحظة الإصدار وربطها بتذكرة النشر.",
+        "required_facts": [
+          "all release branch checks green including integration",
+          "feature flags off by default",
+          "migrations reviewed by second engineer and backwards compatible",
+          "release note drafted and linked in deployment ticket"
+        ],
+        "gold_chunk_ids": [
+          "TEC-001_Production_Deployment_Runbook-0003"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "TEC-001_Production_Deployment_Runbook-0003",
+            "text": "2. Pre-flight\n- All checks green on the release branch, including the integration suite.\n- Feature flags for the release set to off by default.\n- Database migrations reviewed by a second engineer and confirmed backwards compatible.\n- The release note drafted and linked in the deployment ticket.",
+            "source_filename": "TEC-001_Production_Deployment_Runbook.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\TEC-001_Production_Deployment_Runbook.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "2. Pre-flight"
+            ],
+            "content_type": "text",
+            "metadata": {
+              "chunk_index": 3,
+              "raw_headings": [
+                "2. Pre-flight"
+              ],
+              "docling_content_type": "text",
+              "tables": []
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR07",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "AR10",
+      "question": "بعد حذف البيانات من النظام الحي، هل تختفي فورًا من النسخ الاحتياطية، وما مدة الاحتفاظ بكل نوع من النسخ؟",
+      "translated_query": "After data is deleted from the live system, will it disappear immediately from backups, and what is the retention period for each type of backup?",
+      "expected_behavior": {
+        "question_id": "AR10",
+        "category": "related_concepts",
+        "arabic_question": "بعد حذف البيانات من النظام الحي، هل تختفي فورًا من النسخ الاحتياطية، وما مدة الاحتفاظ بكل نوع من النسخ؟",
+        "expected_answer": "لا؛ تظل البيانات في النسخ الاحتياطية حتى انتهاء صلاحية تلك النسخ. اللقطة الكاملة ونسختها: 35 يومًا لكل منهما؛ سجل المعاملات: 7 أيام؛ الأرشيف الشهري: 12 شهرًا. لا تعني مدة اللقطة الكاملة أن جميع النسخ أو البيانات المحذوفة تختفي بعد 35 يومًا.",
+        "required_facts": [
+          "deleted live data persists until backups expire",
+          "full snapshot and copy 35 days",
+          "transaction log 7 days",
+          "monthly archive 12 months"
+        ],
+        "gold_chunk_ids": [
+          "PRD-007_Atlas_Data_Retention_Requirements-0005",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "PRD-007_Atlas_Data_Retention_Requirements-0005",
+            "text": "4. Backups\nData removed from the live system persists in backups until those backups expire. Backup expiry is defined in the Database Backup and Restore Procedure.",
+            "source_filename": "PRD-007_Atlas_Data_Retention_Requirements.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\PRD-007_Atlas_Data_Retention_Requirements.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "4. Backups"
+            ],
+            "content_type": "text",
+            "metadata": {
+              "chunk_index": 5,
+              "raw_headings": [
+                "4. Backups"
+              ],
+              "docling_content_type": "text",
+              "tables": []
+            }
+          },
+          {
+            "chunk_id": "TEC-004_Database_Backup_and_Restore_Procedure-0002",
+            "text": "1. Backup schedule\nFull snapshot, Frequency = Daily at 02:00 UTC. Full snapshot, Retention = 35 days. Full snapshot, Storage = Primary region. Full snapshot (copy), Frequency = Daily at 04:00 UTC. Full snapshot (copy), Retention = 35 days. Full snapshot (copy), Storage = Secondary region. Transaction log, Frequency = Continuous. Transaction log, Retention = 7 days. Transaction log, Storage = Primary region. Monthly archive, Frequency = First day of month. Monthly archive, Retention = 12 months. Monthly archive, Storage = Cold storage",
+            "source_filename": "TEC-004_Database_Backup_and_Restore_Procedure.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\TEC-004_Database_Backup_and_Restore_Procedure.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "1. Backup schedule"
+            ],
+            "content_type": "table",
+            "metadata": {
+              "chunk_index": 2,
+              "raw_headings": [
+                "1. Backup schedule"
+              ],
+              "docling_content_type": "table",
+              "tables": [
+                {
+                  "self_ref": "#/tables/0",
+                  "headers": [
+                    "Backup type",
+                    "Frequency",
+                    "Retention",
+                    "Storage"
+                  ],
+                  "rows": [
+                    [
+                      "Full snapshot",
+                      "Daily at 02:00 UTC",
+                      "35 days",
+                      "Primary region"
+                    ],
+                    [
+                      "Full snapshot (copy)",
+                      "Daily at 04:00 UTC",
+                      "35 days",
+                      "Secondary region"
+                    ],
+                    [
+                      "Transaction log",
+                      "Continuous",
+                      "7 days",
+                      "Primary region"
+                    ],
+                    [
+                      "Monthly archive",
+                      "First day of month",
+                      "12 months",
+                      "Cold storage"
+                    ]
+                  ],
+                  "row_records": [
+                    {
+                      "Backup type": "Full snapshot",
+                      "Frequency": "Daily at 02:00 UTC",
+                      "Retention": "35 days",
+                      "Storage": "Primary region"
+                    },
+                    {
+                      "Backup type": "Full snapshot (copy)",
+                      "Frequency": "Daily at 04:00 UTC",
+                      "Retention": "35 days",
+                      "Storage": "Secondary region"
+                    },
+                    {
+                      "Backup type": "Transaction log",
+                      "Frequency": "Continuous",
+                      "Retention": "7 days",
+                      "Storage": "Primary region"
+                    },
+                    {
+                      "Backup type": "Monthly archive",
+                      "Frequency": "First day of month",
+                      "Retention": "12 months",
+                      "Storage": "Cold storage"
+                    }
+                  ],
+                  "num_rows": 5,
+                  "num_cols": 4
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR10",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "N1",
+      "question": "If I am off sick for four days in a row, what proof do I need to provide?",
+      "translated_query": "If I am off sick for four days in a row, what proof do I need to provide?",
+      "expected_behavior": {
+        "expected_status": "answered",
+        "gold_chunk_ids": [
+          "HR-012_Sick_Leave_and_Medical_Certificates-0003"
+        ],
+        "existing_review_reference": "prior_work/full_context/reviews.json#/selector/N1"
+      },
+      "frozen_artifact_pointer": "/fast_extra/N1",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "N8",
+      "question": "How many annual leave days can an employee donate to a colleague?",
+      "translated_query": "How many annual leave days can an employee donate to a colleague?",
+      "expected_behavior": {
+        "expected_status": "refused",
+        "gold_chunk_ids": [],
+        "existing_review_reference": "prior_work/full_context/reviews.json#/selector/N8"
+      },
+      "frozen_artifact_pointer": "/fast_extra/N8",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "AR06",
+      "question": "في السفر الدولي، ما الحد الأقصى للفندق لليلة الواحدة وضيافة العميل للفرد، وما المستندات المطلوبة لكل منهما؟",
+      "translated_query": "What is the maximum limit of hotel accommodation per night and customer hospitality per person, and what documents are required for each?",
+      "expected_behavior": {
+        "question_id": "AR06",
+        "category": "table_structured",
+        "arabic_question": "في السفر الدولي، ما الحد الأقصى للفندق لليلة الواحدة وضيافة العميل للفرد، وما المستندات المطلوبة لكل منهما؟",
+        "expected_answer": "الفندق: 180 دولارًا لليلة مع إيصال. ضيافة العميل: 75 دولارًا للفرد مع إيصال وقائمة الحاضرين.",
+        "required_facts": [
+          "hotel 180 USD per night with receipt",
+          "client entertainment 75 USD per head with receipt and attendee list"
+        ],
+        "gold_chunk_ids": [
+          "HR-006_Expense_and_Reimbursement_Policy-0003"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "HR-006_Expense_and_Reimbursement_Policy-0003",
+            "text": "2. Daily limits\nBreakfast, Domestic (EGP) = 150. Breakfast, International (USD) = 15. Breakfast, Receipt required = Yes. Lunch, Domestic (EGP) = 300. Lunch, International (USD) = 30. Lunch, Receipt required = Yes. Dinner, Domestic (EGP) = 400. Dinner, International (USD) = 40. Dinner, Receipt required = Yes. Local transport per day, Domestic (EGP) = 500. Local transport per day, International (USD) = 50. Local transport per day, Receipt required = Yes. Hotel per night, Domestic (EGP) = 3,500. Hotel per night, International (USD) = 180. Hotel per night, Receipt required = Yes. Client entertainment per head, Domestic (EGP) = 800. Client entertainment per head, International (USD) = 75. Client entertainment per head, Receipt required = Yes, plus attendee list",
+            "source_filename": "HR-006_Expense_and_Reimbursement_Policy.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\HR-006_Expense_and_Reimbursement_Policy.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "2. Daily limits"
+            ],
+            "content_type": "table",
+            "metadata": {
+              "chunk_index": 3,
+              "raw_headings": [
+                "2. Daily limits"
+              ],
+              "docling_content_type": "table",
+              "tables": [
+                {
+                  "self_ref": "#/tables/0",
+                  "headers": [
+                    "Category",
+                    "Domestic (EGP)",
+                    "International (USD)",
+                    "Receipt required"
+                  ],
+                  "rows": [
+                    [
+                      "Breakfast",
+                      "150",
+                      "15",
+                      "Yes"
+                    ],
+                    [
+                      "Lunch",
+                      "300",
+                      "30",
+                      "Yes"
+                    ],
+                    [
+                      "Dinner",
+                      "400",
+                      "40",
+                      "Yes"
+                    ],
+                    [
+                      "Local transport per day",
+                      "500",
+                      "50",
+                      "Yes"
+                    ],
+                    [
+                      "Hotel per night",
+                      "3,500",
+                      "180",
+                      "Yes"
+                    ],
+                    [
+                      "Client entertainment per head",
+                      "800",
+                      "75",
+                      "Yes, plus attendee list"
+                    ]
+                  ],
+                  "row_records": [
+                    {
+                      "Category": "Breakfast",
+                      "Domestic (EGP)": "150",
+                      "International (USD)": "15",
+                      "Receipt required": "Yes"
+                    },
+                    {
+                      "Category": "Lunch",
+                      "Domestic (EGP)": "300",
+                      "International (USD)": "30",
+                      "Receipt required": "Yes"
+                    },
+                    {
+                      "Category": "Dinner",
+                      "Domestic (EGP)": "400",
+                      "International (USD)": "40",
+                      "Receipt required": "Yes"
+                    },
+                    {
+                      "Category": "Local transport per day",
+                      "Domestic (EGP)": "500",
+                      "International (USD)": "50",
+                      "Receipt required": "Yes"
+                    },
+                    {
+                      "Category": "Hotel per night",
+                      "Domestic (EGP)": "3,500",
+                      "International (USD)": "180",
+                      "Receipt required": "Yes"
+                    },
+                    {
+                      "Category": "Client entertainment per head",
+                      "Domestic (EGP)": "800",
+                      "International (USD)": "75",
+                      "Receipt required": "Yes, plus attendee list"
+                    }
+                  ],
+                  "num_rows": 7,
+                  "num_cols": 4
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR06",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    },
+    {
+      "id": "AR08",
+      "question": "ما قيمة مكافأة ترشيح مرشح لوظيفة Senior، ومتى تُصرف دفعاتها، وهل تخضع للضريبة ومن خلال أي قناة تُدفع؟",
+      "translated_query": "What is the value of a referral bonus for a candidate selected for a Senior position, when are its installments paid out, and does it subject to taxation and through which channel is it disbursed?",
+      "expected_behavior": {
+        "question_id": "AR08",
+        "category": "multi_part",
+        "arabic_question": "ما قيمة مكافأة ترشيح مرشح لوظيفة Senior، ومتى تُصرف دفعاتها، وهل تخضع للضريبة ومن خلال أي قناة تُدفع؟",
+        "expected_answer": "20,000 جنيه مصري؛ 50% عند البداية و50% بعد ستة أشهر. المكافآت دخل خاضع للضريبة وتُصرف من خلال كشوف الرواتب.",
+        "required_facts": [
+          "Senior 20000 EGP",
+          "50% at start and 50% at 6 months",
+          "taxable income",
+          "paid through payroll"
+        ],
+        "gold_chunk_ids": [
+          "HR-014_Employee_Referral_Bonus_Programme-0003",
+          "HR-014_Employee_Referral_Bonus_Programme-0005"
+        ],
+        "gold_evidence": [
+          {
+            "chunk_id": "HR-014_Employee_Referral_Bonus_Programme-0003",
+            "text": "2. Bonus amounts\nIntern / Junior, Bonus (EGP) = 5,000. Intern / Junior, Ppaidiat = End of probation. Mid-level, Bonus (EGP) = 12,000. Mid-level, Ppaidiat = End of probation. Senior, Bonus (EGP) = 20,000. Senior, Ppaidiat = 50% at start, 50% at 6 months. Hard-to-fill (flagged roles), Bonus (EGP) = 30,000. Hard-to-fill (flagged roles), Ppaidiat = 50% at start, 50% at 6 months",
+            "source_filename": "HR-014_Employee_Referral_Bonus_Programme.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\HR-014_Employee_Referral_Bonus_Programme.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "2. Bonus amounts"
+            ],
+            "content_type": "table",
+            "metadata": {
+              "chunk_index": 3,
+              "raw_headings": [
+                "2. Bonus amounts"
+              ],
+              "docling_content_type": "table",
+              "tables": [
+                {
+                  "self_ref": "#/tables/0",
+                  "headers": [
+                    "Role band",
+                    "Bonus (EGP)",
+                    "Ppaidiat"
+                  ],
+                  "rows": [
+                    [
+                      "Intern / Junior",
+                      "5,000",
+                      "End of probation"
+                    ],
+                    [
+                      "Mid-level",
+                      "12,000",
+                      "End of probation"
+                    ],
+                    [
+                      "Senior",
+                      "20,000",
+                      "50% at start, 50% at 6 months"
+                    ],
+                    [
+                      "Hard-to-fill (flagged roles)",
+                      "30,000",
+                      "50% at start, 50% at 6 months"
+                    ]
+                  ],
+                  "row_records": [
+                    {
+                      "Role band": "Intern / Junior",
+                      "Bonus (EGP)": "5,000",
+                      "Ppaidiat": "End of probation"
+                    },
+                    {
+                      "Role band": "Mid-level",
+                      "Bonus (EGP)": "12,000",
+                      "Ppaidiat": "End of probation"
+                    },
+                    {
+                      "Role band": "Senior",
+                      "Bonus (EGP)": "20,000",
+                      "Ppaidiat": "50% at start, 50% at 6 months"
+                    },
+                    {
+                      "Role band": "Hard-to-fill (flagged roles)",
+                      "Bonus (EGP)": "30,000",
+                      "Ppaidiat": "50% at start, 50% at 6 months"
+                    }
+                  ],
+                  "num_rows": 5,
+                  "num_cols": 3
+                }
+              ]
+            }
+          },
+          {
+            "chunk_id": "HR-014_Employee_Referral_Bonus_Programme-0005",
+            "text": "4. Tax\nReferral bonuses are treated as taxable income and are paid through payroll.",
+            "source_filename": "HR-014_Employee_Referral_Bonus_Programme.pdf",
+            "source_path": "F:\\Projects\\rag assignment ivolution\\local_documents\\HR-014_Employee_Referral_Bonus_Programme.pdf",
+            "page_numbers": [
+              1
+            ],
+            "section_path": [
+              "4. Tax"
+            ],
+            "content_type": "text",
+            "metadata": {
+              "chunk_index": 5,
+              "raw_headings": [
+                "4. Tax"
+              ],
+              "docling_content_type": "text",
+              "tables": []
+            }
+          }
+        ]
+      },
+      "frozen_artifact_pointer": "/fast_extra/AR08",
+      "source": "Saved pre-task production-mode paired replay; no new question or gold authored."
+    }
+  ],
+  "observed_failures_are_not_desired_gold_behavior": true,
+  "workflow": [
+    "Stage 1: run only affected static/synthetic tests.",
+    "Stage 2: replay affected saved evidence; no retrieval or model call for deterministic checks.",
+    "Stage 3: run only these ten existing edge cases live when model behavior is relevant.",
+    "Stage 4: frozen Arabic 10Q only for Arabic/generation/packing/selection changes.",
+    "Stage 5: original frozen 35Q ONCE only for a promotion-eligible candidate; unstable cases use targeted repeated controls, not repeated whole-suite development runs."
+  ],
+  "current_acceptance_baseline_path": "F:\\Projects\\rag assignment ivolution\\docs\\CURRENT_RUNTIME_ACCEPTANCE_BASELINE.json",
+  "loader_metadata_note": "Restore comparison_family and comparison_section_key JSON arrays to their original tuple types using the supplied frozen.py loader."
+}

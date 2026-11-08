@@ -1,0 +1,649 @@
+{
+  "experiment": "Evidence unit budget 6 to 8 only",
+  "production_default": 6,
+  "accepted_binding_preserved": true,
+  "production_files_changed": [],
+  "checkpoint_hashes": {
+    "tests/unit/test_timing_payment_binding.py": "9bd641ada01933c753badb00d71ea1d821a607cfa9d4390f2c04f8740d9ce31b",
+    "app/generation/coverage_planning.py": "aaac090711b18d6d69707b6526a90205279c4e87dec830d47d8f76aa75bce781",
+    "app/generation/evidence.py": "2001ec98c54166b246add60b185269866bd2961ddf6a58d2d5ad2e42ae6fdaa0",
+    "app/generation/timing_binding.py": "013b0c308a3cbee54bf4a9750bd3ad332a0fbca2f7ad96b97f3eabf4326b0017"
+  },
+  "packing": {
+    "stats": {
+      "6": {
+        "facts": 18,
+        "complete": 3,
+        "average_units": 6,
+        "average_evidence_tokens": 282.5,
+        "max_evidence_tokens": 378,
+        "average_prompt_tokens": 996.7,
+        "max_prompt_tokens": 1236
+      },
+      "8": {
+        "facts": 19,
+        "complete": 3,
+        "average_units": 8,
+        "average_evidence_tokens": 375.8,
+        "max_evidence_tokens": 479,
+        "average_prompt_tokens": 1115,
+        "max_prompt_tokens": 1510,
+        "average_planning_ms": 12.475434492807835,
+        "average_packing_ms": 2.034862188156694
+      }
+    },
+    "cases": [
+      {
+        "qid": "AR01",
+        "facts6": 1,
+        "facts8": 1,
+        "gained": [],
+        "lost": [],
+        "complete6": true,
+        "complete8": true,
+        "ids6": [
+          "HR-005_Probation_and_Confirmation_Policy-0002:s2",
+          "HR-005_Probation_and_Confirmation_Policy-0002:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0004:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0003:s2",
+          "HR-005_Probation_and_Confirmation_Policy-0006:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0005:s2"
+        ],
+        "ids8": [
+          "HR-005_Probation_and_Confirmation_Policy-0002:s2",
+          "HR-005_Probation_and_Confirmation_Policy-0002:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0004:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0003:s2",
+          "HR-005_Probation_and_Confirmation_Policy-0003:s3",
+          "HR-005_Probation_and_Confirmation_Policy-0006:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0005:s2",
+          "HR-005_Probation_and_Confirmation_Policy-0003:s1"
+        ],
+        "first6_stable": false,
+        "baseline_units_removed": [],
+        "group_count6": 0,
+        "group_count8": 0,
+        "reservations6": [],
+        "reservations8": []
+      },
+      {
+        "qid": "AR02",
+        "facts6": 2,
+        "facts8": 2,
+        "gained": [],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "TEC-006_Secrets_Management_Standard-0004:s2",
+          "TEC-006_Secrets_Management_Standard-0002:s2",
+          "TEC-006_Secrets_Management_Standard-0004:s4",
+          "TEC-006_Secrets_Management_Standard-0005:s1",
+          "TEC-006_Secrets_Management_Standard-0006:s1",
+          "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+        ],
+        "ids8": [
+          "TEC-006_Secrets_Management_Standard-0004:s2",
+          "TEC-006_Secrets_Management_Standard-0002:s2",
+          "TEC-006_Secrets_Management_Standard-0004:s4",
+          "TEC-006_Secrets_Management_Standard-0004:s1",
+          "TEC-006_Secrets_Management_Standard-0005:s1",
+          "TEC-006_Secrets_Management_Standard-0006:s1",
+          "TEC-006_Secrets_Management_Standard-0002:s1",
+          "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+        ],
+        "first6_stable": false,
+        "baseline_units_removed": [],
+        "group_count6": 5,
+        "group_count8": 5,
+        "reservations6": [
+          {
+            "group_id": "rule-1",
+            "ids": [
+              "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+            ],
+            "reason": "candidate_coverage"
+          }
+        ],
+        "reservations8": [
+          {
+            "group_id": "rule-1",
+            "ids": [
+              "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+            ],
+            "reason": "candidate_coverage"
+          }
+        ]
+      },
+      {
+        "qid": "AR03",
+        "facts6": 2,
+        "facts8": 2,
+        "gained": [],
+        "lost": [],
+        "complete6": true,
+        "complete8": true,
+        "ids6": [
+          "HR-006_Expense_and_Reimbursement_Policy-0002:s2",
+          "HR-006_Expense_and_Reimbursement_Policy-0002:s1",
+          "HR-007_Business_Travel_Policy-0005:s2",
+          "HR-003_Remote_Work_Policy-0005:s3",
+          "HR-013_Learning_and_Development_Budget-0005:s1",
+          "HR-011_Parental_Leave_Policy-0002:s1"
+        ],
+        "ids8": [
+          "HR-006_Expense_and_Reimbursement_Policy-0002:s2",
+          "HR-006_Expense_and_Reimbursement_Policy-0002:s1",
+          "HR-007_Business_Travel_Policy-0005:s2",
+          "HR-003_Remote_Work_Policy-0005:s3",
+          "HR-013_Learning_and_Development_Budget-0005:s1",
+          "HR-011_Parental_Leave_Policy-0002:s1",
+          "HR-007_Business_Travel_Policy-0002:s2",
+          "HR-011_Parental_Leave_Policy-0005:s1"
+        ],
+        "first6_stable": true,
+        "baseline_units_removed": [],
+        "group_count6": 0,
+        "group_count8": 0,
+        "reservations6": [],
+        "reservations8": []
+      },
+      {
+        "qid": "AR04",
+        "facts6": 0,
+        "facts8": 0,
+        "gained": [],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "HR-001_Annual_Leave_Policy-0003:t1:r3",
+          "HR-001_Annual_Leave_Policy-0003:t1:r2",
+          "HR-001_Annual_Leave_Policy-0003:t1:r4",
+          "HR-001_Annual_Leave_Policy-0003:t1:r1",
+          "HR-001_Annual_Leave_Policy-0003:s2",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s3"
+        ],
+        "ids8": [
+          "HR-001_Annual_Leave_Policy-0003:t1:r3",
+          "HR-001_Annual_Leave_Policy-0003:t1:r2",
+          "HR-001_Annual_Leave_Policy-0003:t1:r4",
+          "HR-001_Annual_Leave_Policy-0003:t1:r1",
+          "HR-001_Annual_Leave_Policy-0003:s2",
+          "HR-011_Parental_Leave_Policy-0002:s2",
+          "HR-011_Parental_Leave_Policy-0003:s1",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s3"
+        ],
+        "first6_stable": false,
+        "baseline_units_removed": [],
+        "group_count6": 1,
+        "group_count8": 1,
+        "reservations6": [
+          {
+            "group_id": "prerequisite-1",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s3"
+            ],
+            "reason": "cross_section_qualification_rule"
+          }
+        ],
+        "reservations8": [
+          {
+            "group_id": "prerequisite-1",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s3"
+            ],
+            "reason": "cross_section_qualification_rule"
+          }
+        ]
+      },
+      {
+        "qid": "AR05",
+        "facts6": 2,
+        "facts8": 2,
+        "gained": [],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "TEC-002_Incident_Response_and_Severity_Matrix-0004:s1",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:s7",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:s8",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:t1:r2",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0005:s2",
+          "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+        ],
+        "ids8": [
+          "TEC-002_Incident_Response_and_Severity_Matrix-0004:s1",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:s7",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:s8",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:t1:r2",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0005:s2",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:s3",
+          "TEC-009_Postmortem_Policy_and_Template-0002:s1",
+          "TEC-002_Incident_Response_and_Severity_Matrix-0002:t1:r1"
+        ],
+        "first6_stable": false,
+        "baseline_units_removed": [],
+        "group_count6": 1,
+        "group_count8": 1,
+        "reservations6": [
+          {
+            "group_id": "rule-1",
+            "ids": [
+              "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+            ],
+            "reason": "candidate_coverage"
+          }
+        ],
+        "reservations8": [
+          {
+            "group_id": "rule-1",
+            "ids": [
+              "TEC-009_Postmortem_Policy_and_Template-0002:s1"
+            ],
+            "reason": "candidate_coverage"
+          }
+        ]
+      },
+      {
+        "qid": "AR06",
+        "facts6": 2,
+        "facts8": 3,
+        "gained": [
+          "AR06-F3"
+        ],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s13",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s14",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:t1:r5",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s15",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s4",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s7"
+        ],
+        "ids8": [
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s13",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s14",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:t1:r5",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s15",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s4",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s7",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s17",
+          "HR-006_Expense_and_Reimbursement_Policy-0003:s16"
+        ],
+        "first6_stable": true,
+        "baseline_units_removed": [],
+        "group_count6": 0,
+        "group_count8": 0,
+        "reservations6": [],
+        "reservations8": []
+      },
+      {
+        "qid": "AR07",
+        "facts6": 0,
+        "facts8": 0,
+        "gained": [],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "PRD-009_Atlas_Accessibility_Requirements-0002:s2",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0004:s1",
+          "TEC-001_Production_Deployment_Runbook-0002:s1",
+          "PRD-008_Atlas_Roadmap_FY2026_internal-0005:s1",
+          "TEC-007_Release_and_Versioning_Policy-0006:s1",
+          "TEC-001_Production_Deployment_Runbook-0004:s2"
+        ],
+        "ids8": [
+          "PRD-009_Atlas_Accessibility_Requirements-0002:s2",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0004:s1",
+          "TEC-001_Production_Deployment_Runbook-0002:s1",
+          "PRD-008_Atlas_Roadmap_FY2026_internal-0005:s1",
+          "TEC-007_Release_and_Versioning_Policy-0006:s1",
+          "TEC-001_Production_Deployment_Runbook-0004:s2",
+          "TEC-007_Release_and_Versioning_Policy-0006:s2",
+          "TEC-007_Release_and_Versioning_Policy-0003:s1"
+        ],
+        "first6_stable": true,
+        "baseline_units_removed": [],
+        "group_count6": 10,
+        "group_count8": 10,
+        "reservations6": [],
+        "reservations8": []
+      },
+      {
+        "qid": "AR08",
+        "facts6": 3,
+        "facts8": 3,
+        "gained": [],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "HR-014_Employee_Referral_Bonus_Programme-0003:s5",
+          "HR-014_Employee_Referral_Bonus_Programme-0003:s6",
+          "HR-005_Probation_and_Confirmation_Policy-0006:s2",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s3",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s2",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s1"
+        ],
+        "ids8": [
+          "HR-014_Employee_Referral_Bonus_Programme-0003:s5",
+          "HR-014_Employee_Referral_Bonus_Programme-0003:s6",
+          "HR-014_Employee_Referral_Bonus_Programme-0003:t1:r3",
+          "HR-014_Employee_Referral_Bonus_Programme-0003:s1",
+          "HR-005_Probation_and_Confirmation_Policy-0006:s2",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s3",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s2",
+          "HR-014_Employee_Referral_Bonus_Programme-0004:s1"
+        ],
+        "first6_stable": false,
+        "baseline_units_removed": [],
+        "group_count6": 4,
+        "group_count8": 4,
+        "reservations6": [
+          {
+            "group_id": "prerequisite-1",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s3"
+            ],
+            "reason": "cross_section_qualification_rule"
+          },
+          {
+            "group_id": "prerequisite-2",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s2"
+            ],
+            "reason": "cross_section_qualification_rule"
+          },
+          {
+            "group_id": "prerequisite-3",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s1"
+            ],
+            "reason": "cross_section_qualification_rule"
+          },
+          {
+            "group_id": "prerequisite-4",
+            "ids": [
+              "HR-005_Probation_and_Confirmation_Policy-0006:s2"
+            ],
+            "reason": "cross_section_qualification_rule"
+          }
+        ],
+        "reservations8": [
+          {
+            "group_id": "prerequisite-1",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s3"
+            ],
+            "reason": "cross_section_qualification_rule"
+          },
+          {
+            "group_id": "prerequisite-2",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s2"
+            ],
+            "reason": "cross_section_qualification_rule"
+          },
+          {
+            "group_id": "prerequisite-3",
+            "ids": [
+              "HR-014_Employee_Referral_Bonus_Programme-0004:s1"
+            ],
+            "reason": "cross_section_qualification_rule"
+          },
+          {
+            "group_id": "prerequisite-4",
+            "ids": [
+              "HR-005_Probation_and_Confirmation_Policy-0006:s2"
+            ],
+            "reason": "cross_section_qualification_rule"
+          }
+        ]
+      },
+      {
+        "qid": "AR09",
+        "facts6": 2,
+        "facts8": 2,
+        "gained": [],
+        "lost": [],
+        "complete6": true,
+        "complete8": true,
+        "ids6": [
+          "HR-001_Annual_Leave_Policy-0003:t1:r3",
+          "HR-001_Annual_Leave_Policy-0003:t1:r2",
+          "HR-001_Annual_Leave_Policy-0003:t1:r4",
+          "HR-001_Annual_Leave_Policy-0003:s4",
+          "HR-001_Annual_Leave_Policy-0003:s3",
+          "HR-003_Remote_Work_Policy-0004:s2"
+        ],
+        "ids8": [
+          "HR-001_Annual_Leave_Policy-0003:t1:r3",
+          "HR-001_Annual_Leave_Policy-0003:t1:r2",
+          "HR-001_Annual_Leave_Policy-0003:t1:r4",
+          "HR-001_Annual_Leave_Policy-0003:s4",
+          "HR-001_Annual_Leave_Policy-0003:s3",
+          "HR-001_Annual_Leave_Policy-0003:t1:r1",
+          "HR-001_Annual_Leave_Policy-0003:s2",
+          "HR-003_Remote_Work_Policy-0004:s2"
+        ],
+        "first6_stable": false,
+        "baseline_units_removed": [],
+        "group_count6": 1,
+        "group_count8": 1,
+        "reservations6": [
+          {
+            "group_id": "prerequisite-1",
+            "ids": [
+              "HR-003_Remote_Work_Policy-0004:s2"
+            ],
+            "reason": "cross_section_qualification_rule"
+          }
+        ],
+        "reservations8": [
+          {
+            "group_id": "prerequisite-1",
+            "ids": [
+              "HR-003_Remote_Work_Policy-0004:s2"
+            ],
+            "reason": "cross_section_qualification_rule"
+          }
+        ]
+      },
+      {
+        "qid": "AR10",
+        "facts6": 4,
+        "facts8": 4,
+        "gained": [],
+        "lost": [],
+        "complete6": false,
+        "complete8": false,
+        "ids6": [
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s5",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s2",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r2",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r1",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s11",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s8"
+        ],
+        "ids8": [
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s5",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s2",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r2",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r1",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s11",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:s8",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r4",
+          "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r3"
+        ],
+        "first6_stable": true,
+        "baseline_units_removed": [],
+        "group_count6": 22,
+        "group_count8": 22,
+        "reservations6": [
+          {
+            "group_id": "rule-1",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s5"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-2",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s2"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-3",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r2"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-4",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r1"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-5",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s11"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-6",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s8"
+            ],
+            "reason": "candidate_coverage"
+          }
+        ],
+        "reservations8": [
+          {
+            "group_id": "rule-1",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s5"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-2",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s2"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-3",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r2"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-4",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r1"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-5",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s11"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-6",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:s8"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-7",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r4"
+            ],
+            "reason": "candidate_coverage"
+          },
+          {
+            "group_id": "rule-8",
+            "ids": [
+              "TEC-004_Database_Backup_and_Restore_Procedure-0002:t1:r3"
+            ],
+            "reason": "candidate_coverage"
+          }
+        ]
+      }
+    ],
+    "lost": [],
+    "packing_gate": true,
+    "context_gate": true
+  },
+  "added_unit_classification": {
+    "new_capacity_units": {
+      "IRRELEVANT": 12,
+      "SUPPORTING_CONTEXT": 2,
+      "REDUNDANT": 5,
+      "REQUIRED_FACT": 1
+    },
+    "physical_slots_7_8": {
+      "IRRELEVANT": 13,
+      "SUPPORTING_CONTEXT": 2,
+      "REDUNDANT": 4,
+      "REQUIRED_FACT": 1
+    }
+  },
+  "tests": {
+    "synthetic": {
+      "passed": 9,
+      "failed": 0,
+      "xfailed": 0
+    }
+  },
+  "decision": {
+    "recommendation": "REJECT / REVERT EIGHT-UNIT EXPERIMENT; KEEP SIX-UNIT ACCEPTED BINDING",
+    "classification": "CAPACITY_HARMFUL",
+    "case_reviews": {
+      "Q030": "NO — same final answer as accepted six-unit control",
+      "AR02": "NO — same final answer as accepted six-unit control",
+      "AR04": "YES — adds annual-leave rows as further wrong-scope claims to the already incorrect work-abroad answer",
+      "AR05": "NO — same final answer as accepted six-unit control",
+      "AR06": "NO — same final answer as accepted six-unit control",
+      "AR07": "NO — same final answer as accepted six-unit control",
+      "AR08": "NO — same final answer as accepted six-unit control",
+      "AR10": "NO required facts lost; adds only redundant structured retention rows",
+      "N1": "NO — same final answer as accepted six-unit control",
+      "N8": "NO — same final answer as accepted six-unit control"
+    },
+    "fast_interpretation": "All ten final statuses match the accepted controls: four answered, six refused. Eight final answer objects are identical; AR04 adds unrelated annual-leave rows and AR10 adds redundant structured backup rows. AR04 was already an incorrect work-abroad answer at six units: this is one worsened existing case and two newly introduced wrong-scope row assertions, NOT a newly failing question or a newly increased wrong-relation case count. This satisfies the stop rule against additional wrong-relation claims. Required facts packed increase by only one and complete-question count does not improve.",
+    "arabic_result": "NOT RUN: the fast gate detected additional wrong-scope claims on AR04, so the three remaining Arabic-only model calls were not made. Seven Arabic cases in the fast subset were tested; none became strictly correct. Do not extrapolate a strict score or false-refusal rate for all ten Arabic questions. The known six-unit Arabic baseline remains 2/10 strict correct, two wrong-relation cases and three false refusals. Packing-only measurements cover all ten: 19/32 facts and 3/10 complete at eight units.",
+    "later_stages": "Focused/full suite: NOT RUN after the failed fast safety gate. The nine isolated static budget/ID tests passed. Frozen35: NOT RUN, because the candidate is not promotion-eligible. No claim is made that eight-unit refusal recall or status accuracy equals the full35 baseline. The accepted six-unit reference remains 34/35, Q030 only failure; this task did not replace or remeasure that full baseline.",
+    "safety": "On the ten-case subset, all four answered outputs pass unchanged grounding and citation validation (4/4 each); there are no new status failures or additional refusals. AR02, N1 sick-leave proof, unsupported donation and Q030 remain refusals. Grounding/citation pass does not validate requested relation: AR04 newly selects and emits two annual-leave rows while asked about working abroad. This is observed selector confusion from the larger supplied pack in this controlled run. Existing translation ambiguity is unchanged and is a contributing background defect, not a changed experimental variable. AR10 preserves all four available retention facts but adds duplicated rows, not the missing deletion-persistence relation. No unsupported source fact is asserted; the safety failure is additional wrong-scope application, not invented corpus values. No answerability/grounding guard was changed to force success.",
+    "new_status_failures": 0,
+    "worsened_existing_cases": [
+      "AR04"
+    ],
+    "new_wrong_relation_cases": 0,
+    "additional_wrong_scope_rows": 2,
+    "grounded_answered": 4,
+    "citation_valid_answered": 4,
+    "arabic_generation_run": false,
+    "full_suite_run": false,
+    "benchmark35_run": false
+  },
+  "live_calls_scored": 10,
+  "deployed": false
+}

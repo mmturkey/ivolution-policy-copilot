@@ -28,6 +28,9 @@ class QueryIntent:
 
 def detect_query_intent(question: str) -> QueryIntent:
     text = question.casefold()
+    # "In a row" describes consecutive events, not a request for table rows.
+    # Keep other explicit table cues, including a separate row reference.
+    table_text = re.sub(r"\bin a row\b", "", text)
     version_terms = bool(re.search(r"\b(?:versions?|current|previous|prior|old|superseded|obsolete|historical)\b", text))
     explicit_comparison = bool(re.search(r"\b(?:compared?|comparison|differences?|differ|versus|vs)\b|\bchanged?\s+(?:from|since|between)\b", text))
     comparison = explicit_comparison and (version_terms or len(set(re.findall(r"\b20\d{2}\b", text))) > 1)
@@ -36,7 +39,7 @@ def detect_query_intent(question: str) -> QueryIntent:
     return QueryIntent(
         broad=broad, facets=facets, comparison=comparison,
         historical=bool(re.search(r"\b(?:historical|previous|old|superseded|obsolete|as of|in 20\d{2})\b", text)),
-        table="classification" in facets or bool(re.search(r"\b(?:table|columns?|rows?)\b", text)),
+        table="classification" in facets or bool(re.search(r"\b(?:table|columns?|rows?)\b", table_text)),
         anchors=frozenset(word for word in re.findall(r"[^\W\d_]+", text)
                           if len(word) > 2 and word not in FOCUS_STOPWORDS),
     )

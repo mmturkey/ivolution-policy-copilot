@@ -23,6 +23,32 @@ CONTENT_FREE_RESPONSES = (
 _FUNCTION_WORDS = ENGLISH_STOP_WORDS | FOCUS_STOPWORDS
 
 
+def support_requirements(question: str) -> tuple[str, ...]:
+    """Keep each full component and isolate explicit quantified action clauses.
+
+    A quantity's noun phrase can dominate relevance even when its requested
+    action is absent. An auxiliary-led clause tests that action independently.
+    This is a grammatical projection, not a vocabulary or missing-word veto:
+    paraphrases use the same semantic scorer and content-free controls.
+    Ambiguous syntax is left to the full-question check.
+    """
+    requirements = []
+    for component in question_components(question):
+        requirements.append(component)
+        match = re.match(
+            r"^how\s+(?:many|much)\s+.+?\s+((?:can|could|may|must|should|do|does|did)\s+.+)$",
+            component, re.I,
+        )
+        if match:
+            requirements.append(match[1])
+        # A simple subject question can be dominated by its object too (the
+        # existence of a process does not identify who performs its action).
+        actor = re.match(r"^who\s+([a-z]+s)\s+\S", component, re.I)
+        if actor and actor[1].casefold() not in {"is", "was", "does", "has"}:
+            requirements.append(f"who {actor[1]}")
+    return tuple(dict.fromkeys(requirements))
+
+
 def _context(units: Sequence[EvidenceUnit]) -> str:
     # Only selected text; titles/sections provide topic context, never extra facts.
     headings = []
@@ -98,12 +124,15 @@ def selection_answers_question(question: str, selected: Sequence[EvidenceUnit],
         return len(encoded["input_ids"][0]) <= (encoder.max_length or encoder.tokenizer.model_max_length)
 
     pairs, requirements = [], []
+    components = question_components(question)
+    probes = [(index, probe) for index, component in enumerate(components)
+              for probe in support_requirements(component)]
     try:
-        for component in question_components(question):
+        for component_index, component in probes:
             if not all(fits((component, text)) for text in CONTENT_FREE_RESPONSES):
                 return False
             candidates = []
-            for units in windows:
+            for window_index, units in enumerate(windows):
                 context = _context(units)
                 if not fits((component, context)):
                     continue  # Use smaller selected windows; never truncate evidence.
@@ -116,14 +145,14 @@ def selection_answers_question(question: str, selected: Sequence[EvidenceUnit],
                 if masked is not None:
                     counterfactual = len(pairs)
                     pairs.append((masked, context))
-                candidates.append((positive, text_only, counterfactual))
+                candidates.append((window_index, positive, text_only, counterfactual))
             if not candidates:
                 return False
             references = []
             for text in CONTENT_FREE_RESPONSES:
                 references.append(len(pairs))
                 pairs.append((component, text))
-            requirements.append((references, candidates))
+            requirements.append((component_index, references, candidates))
         scores = [float(value) for value in scoring_model.predict(pairs)]
         if len(scores) != len(pairs) or not all(math.isfinite(value) for value in scores):
             raise ValueError("Invalid question-support scores.")
@@ -132,7 +161,8 @@ def selection_answers_question(question: str, selected: Sequence[EvidenceUnit],
         raise GenerationError("generation_failed") from error
     def supported(references, candidates):
         baseline = [scores[index] for index in references]
-        for contextual, textual, counterfactual in candidates:
+        accepted = set()
+        for window_index, contextual, textual, counterfactual in candidates:
             # Metadata can dilute a valid paraphrase; text and structural context
             # are alternative views of the same selected facts, not extra evidence.
             if max(scores[contextual], scores[textual]) <= max(baseline):
@@ -144,7 +174,12 @@ def selection_answers_question(question: str, selected: Sequence[EvidenceUnit],
                 scores[counterfactual] - scores[contextual]
                 <= scores[contextual] - min(baseline)
             ):
-                return True
-        return False
+                accepted.add(window_index)
+        return accepted
 
-    return all(supported(references, candidates) for references, candidates in requirements)
+    # Topic and action must be supported by the same selected evidence window.
+    # Different question components can still use complementary documents.
+    support = [set(range(len(windows))) for _ in components]
+    for component_index, references, candidates in requirements:
+        support[component_index].intersection_update(supported(references, candidates))
+    return all(support)

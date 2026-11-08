@@ -1,0 +1,317 @@
+{
+  "recommendation": "KEEP ACCEPTED SIX-UNIT TIMING BINDING; NO PREREQUISITE PATCH",
+  "decision": "STOP AFTER AUDIT",
+  "production_modified": false,
+  "model_calls": 0,
+  "retrieval_calls": 0,
+  "budget": 6,
+  "current_reservations": {
+    "IRRELEVANT": 6,
+    "SUPPORTING": 2,
+    "REQUIRED": 4,
+    "REDUNDANT": 2
+  },
+  "reservation_classes": [
+    {
+      "reservation_class": "PREREQUISITE",
+      "counts": {
+        "REQUIRED": 0,
+        "SUPPORTING": 2,
+        "REDUNDANT": 0,
+        "IRRELEVANT": 4
+      },
+      "affected_questions": [
+        "AR04",
+        "AR08",
+        "AR09"
+      ],
+      "irrelevant_questions": [
+        "AR04",
+        "AR08",
+        "AR09"
+      ],
+      "measured_required_facts_displaced": 0
+    },
+    {
+      "reservation_class": "FOCUSED_RULE",
+      "counts": {
+        "REQUIRED": 4,
+        "SUPPORTING": 0,
+        "REDUNDANT": 2,
+        "IRRELEVANT": 2
+      },
+      "affected_questions": [
+        "AR02",
+        "AR05",
+        "AR10"
+      ],
+      "irrelevant_questions": [
+        "AR02",
+        "AR05"
+      ],
+      "measured_required_facts_displaced": 0
+    }
+  ],
+  "worst_irrelevant_slot_count": "PREREQUISITE",
+  "meaningful_prerequisite_fact_displacement_demonstrated": false,
+  "baseline_facts": 18,
+  "baseline_complete": 3,
+  "controls": [
+    {
+      "variant": "BASELINE",
+      "facts": 18,
+      "complete": 3,
+      "gained": [],
+      "lost": [],
+      "changed_packs": []
+    },
+    {
+      "variant": "PREREQUISITE_OFF",
+      "facts": 18,
+      "complete": 3,
+      "gained": [],
+      "lost": [],
+      "changed_packs": [
+        "AR04",
+        "AR08",
+        "AR09"
+      ]
+    },
+    {
+      "variant": "PREREQUISITE_IRRELEVANT_OFF",
+      "facts": 18,
+      "complete": 3,
+      "gained": [],
+      "lost": [],
+      "changed_packs": [
+        "AR04",
+        "AR08",
+        "AR09"
+      ]
+    },
+    {
+      "variant": "FOCUSED_IRRELEVANT_OFF",
+      "facts": 18,
+      "complete": 3,
+      "gained": [],
+      "lost": [],
+      "changed_packs": [
+        "AR02"
+      ]
+    },
+    {
+      "variant": "FOCUSED_REDUNDANT_OFF",
+      "facts": 18,
+      "complete": 3,
+      "gained": [],
+      "lost": [],
+      "changed_packs": [
+        "AR10"
+      ]
+    }
+  ],
+  "prerequisite_trace_counts": {
+    "WRONG_SUBJECT": 2,
+    "WRONG_RELATION": 2,
+    "CORRECT_BINDING": 2
+  },
+  "available_facts": 29,
+  "packing": [
+    {
+      "qid": "AR01",
+      "baseline_facts": 1,
+      "available_facts": 1,
+      "required_total": 1,
+      "missing": []
+    },
+    {
+      "qid": "AR02",
+      "baseline_facts": 2,
+      "available_facts": 3,
+      "required_total": 3,
+      "missing": [
+        {
+          "fact_id": "AR02-F3",
+          "fact": "Confirmed finding blocks pipeline",
+          "entered_packing": true,
+          "candidate_ranks": [
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "qid": "AR03",
+      "baseline_facts": 2,
+      "available_facts": 2,
+      "required_total": 2,
+      "missing": []
+    },
+    {
+      "qid": "AR04",
+      "baseline_facts": 0,
+      "available_facts": 2,
+      "required_total": 2,
+      "missing": [
+        {
+          "fact_id": "AR04-F1",
+          "fact": "Working abroad requires written People Operations approval",
+          "entered_packing": true,
+          "candidate_ranks": [
+            9
+          ]
+        },
+        {
+          "fact_id": "AR04-F2",
+          "fact": "Working abroad limit is 20 calendar days per year",
+          "entered_packing": true,
+          "candidate_ranks": [
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "qid": "AR05",
+      "baseline_facts": 2,
+      "available_facts": 2,
+      "required_total": 3,
+      "missing": [
+        {
+          "fact_id": "AR05-F1",
+          "fact": "SEV2 acknowledgement is 15 minutes",
+          "entered_packing": false,
+          "candidate_ranks": []
+        }
+      ]
+    },
+    {
+      "qid": "AR06",
+      "baseline_facts": 2,
+      "available_facts": 5,
+      "required_total": 5,
+      "missing": [
+        {
+          "fact_id": "AR06-F3",
+          "fact": "International client entertainment limit USD 75 per head",
+          "entered_packing": true,
+          "candidate_ranks": [
+            7,
+            11
+          ]
+        },
+        {
+          "fact_id": "AR06-F4",
+          "fact": "Client entertainment receipt required",
+          "entered_packing": true,
+          "candidate_ranks": [
+            11,
+            23
+          ]
+        },
+        {
+          "fact_id": "AR06-F5",
+          "fact": "Client entertainment attendee list required",
+          "entered_packing": true,
+          "candidate_ranks": [
+            11,
+            23
+          ]
+        }
+      ]
+    },
+    {
+      "qid": "AR07",
+      "baseline_facts": 0,
+      "available_facts": 4,
+      "required_total": 4,
+      "missing": [
+        {
+          "fact_id": "AR07-F1",
+          "fact": "Release branch checks green including integration suite",
+          "entered_packing": true,
+          "candidate_ranks": [
+            13
+          ]
+        },
+        {
+          "fact_id": "AR07-F2",
+          "fact": "Release feature flags off by default",
+          "entered_packing": true,
+          "candidate_ranks": [
+            13
+          ]
+        },
+        {
+          "fact_id": "AR07-F3",
+          "fact": "Migrations second-engineer reviewed and backwards compatible",
+          "entered_packing": true,
+          "candidate_ranks": [
+            13
+          ]
+        },
+        {
+          "fact_id": "AR07-F4",
+          "fact": "Release note drafted and linked in deployment ticket",
+          "entered_packing": true,
+          "candidate_ranks": [
+            13
+          ]
+        }
+      ]
+    },
+    {
+      "qid": "AR08",
+      "baseline_facts": 3,
+      "available_facts": 3,
+      "required_total": 5,
+      "missing": [
+        {
+          "fact_id": "AR08-F4",
+          "fact": "Bonus is taxable income",
+          "entered_packing": false,
+          "candidate_ranks": []
+        },
+        {
+          "fact_id": "AR08-F5",
+          "fact": "Bonus paid through payroll",
+          "entered_packing": false,
+          "candidate_ranks": []
+        }
+      ]
+    },
+    {
+      "qid": "AR09",
+      "baseline_facts": 2,
+      "available_facts": 2,
+      "required_total": 2,
+      "missing": []
+    },
+    {
+      "qid": "AR10",
+      "baseline_facts": 4,
+      "available_facts": 5,
+      "required_total": 5,
+      "missing": [
+        {
+          "fact_id": "AR10-F1",
+          "fact": "Live deletion persists in backups until expiry",
+          "entered_packing": true,
+          "candidate_ranks": [
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "next_experiment": "FROZEN AUDIT OF candidate_coverage FOCUSED_RULE DUPLICATE BACKFILLING AT SIX UNITS; NO PATCH YET",
+  "stages_not_run": [
+    "prerequisite candidate implementation",
+    "new synthetic tests",
+    "ten-case Llama regression",
+    "Arabic10 generation",
+    "focused/full Python suites",
+    "35Q"
+  ],
+  "unchanged_file_count": 160
+}

@@ -1,0 +1,27 @@
+{
+  "recommendation": "MODEL IMPROVEMENT INCONCLUSIVE",
+  "status": "stopped_smoke_failed",
+  "cases_run": 0,
+  "reason": "model requires more system memory (5.5 GiB) than is available (3.7 GiB)",
+  "smoke": {
+    "id": "SMOKE",
+    "payload": {
+      "model": "qwen2.5:14b-instruct-q4_K_M",
+      "prompt": "Reply with exactly: MODEL_TEST_OK",
+      "stream": false,
+      "options": {
+        "temperature": 0,
+        "num_ctx": 4096,
+        "num_predict": 32
+      }
+    },
+    "error": "HTTP Error 500: Internal Server Error",
+    "seconds": 2.6142282399996475,
+    "ps_samples": [
+      {
+        "elapsed": 0.0015461149996554013,
+        "models": []
+      }
+    ]
+  }
+}

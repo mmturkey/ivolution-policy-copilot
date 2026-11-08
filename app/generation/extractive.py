@@ -11,10 +11,10 @@ from app.generation.models import EvidenceSelectionGeneration, GroundedAnswer
 from app.retrieval.models import RetrievalResult
 
 
-def select_evidence_ids(raw: str, units: Sequence[EvidenceUnit], *, coverage_plan=None) -> tuple[EvidenceUnit, ...]:
+def select_evidence_ids(raw: str, units: Sequence[EvidenceUnit], *, coverage_plan=None, decision_schema=EvidenceSelectionGeneration) -> tuple[EvidenceUnit, ...]:
     """Validate the response; deduplicate and return units in evidence ranking order."""
     try:
-        decision = EvidenceSelectionGeneration.model_validate_json(raw)
+        decision = decision_schema.model_validate_json(raw)
     except ValidationError:
         raise GenerationValidationError("malformed_model_output") from None
     ids = coverage_plan.evidence_ids(units) if coverage_plan is not None else {unit.unit_id: f"E{i}" for i, unit in enumerate(units, 1)}

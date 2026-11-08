@@ -76,7 +76,15 @@ class GroundedGenerationService:
         evidence_selector: StatementEvidenceSelector | None = None,
         generation_mode: GenerationMode = "extractive",
         neighbor_expander: ContextualNeighborExpander | None = None,
+        evidence_mode: str = "selector",
+        full_context_packer=None,
     ) -> None:
+        if evidence_mode not in {"selector", "full_context"}:
+            raise ValueError("Invalid evidence mode.")
+        if evidence_mode == "full_context" and (full_context_packer is None or generation_mode != "extractive"):
+            raise ValueError("Full-context mode requires an explicit token-budget packer and extractive generation.")
+        self.evidence_mode = evidence_mode
+        self.full_context_packer = full_context_packer
         if generation_mode not in {"extractive", "freeform"}:
             raise ValueError("Invalid generation mode.")
         self.generation_mode = generation_mode
@@ -227,7 +235,8 @@ class GroundedGenerationService:
             # Resolve/filter the full candidate pool before any relevance selection.
             authoritative = generation_evidence if comparison else select_repair_evidence(question, generation_evidence, catalog)
             try:
-                pack = evidence_selector.select(question, authoritative, deduplicate_statements=True) if neighbor_expander is not None else evidence_selector.select(question, authoritative)
+                packer = self.full_context_packer if self.evidence_mode == "full_context" else evidence_selector
+                pack = packer.select(question, authoritative, deduplicate_statements=True) if neighbor_expander is not None else packer.select(question, authoritative)
             except Exception:
                 trace.final_grounding_reason = "evidence_selection_failed"
                 return _refusal("evidence_selection_failed")
@@ -242,7 +251,7 @@ class GroundedGenerationService:
         trace.selected_chunk_ids = tuple(result.chunk_id for result in generation_evidence)
 
         if self.generation_mode == "extractive":
-            if pack is None or not 1 <= len(pack.units) <= 8:
+            if pack is None or not 1 <= len(pack.units) <= (256 if self.evidence_mode == "full_context" else 8):
                 trace.final_grounding_reason = "evidence_selection_required"
                 return _refusal("evidence_selection_required")
             try:
@@ -250,7 +259,12 @@ class GroundedGenerationService:
                 # the way through prompt mapping and deterministic completion.
                 raw_output = self._generate(build_extractive_prompt(question, pack.units,
                     coverage_groups=pack.coverage_groups, coverage_plan=pack.coverage_plan), trace)
-                selected = select_evidence_ids(raw_output, pack.units, coverage_plan=pack.coverage_plan)
+                if self.evidence_mode == "full_context":
+                    from app.generation.full_context import FullContextDecision
+                    selected = select_evidence_ids(raw_output, pack.units, coverage_plan=pack.coverage_plan,
+                                                   decision_schema=FullContextDecision)
+                else:
+                    selected = select_evidence_ids(raw_output, pack.units, coverage_plan=pack.coverage_plan)
                 # Only the model-selected units can establish topic representation;
                 # unselected candidates and completeness must not rescue a mismatch.
                 if selected and topic_alignment(question, selected) is False:
@@ -259,8 +273,9 @@ class GroundedGenerationService:
                 if selected and not evidence_selector.selection_is_relevant(question, selected, pack):
                     trace.final_grounding_reason = "irrelevant_evidence_selection"
                     return _refusal("irrelevant_evidence_selection")
-                selected = complete_selection(selected, pack, is_relevant=lambda units:
-                    evidence_selector.selection_is_relevant(question, units, pack))
+                if self.evidence_mode != "full_context":
+                    selected = complete_selection(selected, pack, is_relevant=lambda units:
+                        evidence_selector.selection_is_relevant(question, units, pack))
                 if selected and not evidence_selector.selection_answers_question(question, selected, pack):
                     trace.final_grounding_reason = "insufficient_question_support"
                     return _refusal("insufficient_question_support")
